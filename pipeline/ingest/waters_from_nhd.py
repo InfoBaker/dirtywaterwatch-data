@@ -81,7 +81,11 @@ time left, and only a query that needs a request keeps to these limits. Its answ
 fallback stream record whose parts lie more than OSM_JOIN_MAX_KM apart is not written, and its target's row gives that
 reason; the answer for a target whose row in the file names records the file holds is set aside, and that row and its
 records stay as the file has them; a fallback record that takes the slug or the feature of a record the file holds is
-set aside, the file's record stays, and its target's row gives that reason (set_aside_on_file). The run then checks
+set aside, the file's record stays, and its target's row gives that reason (set_aside_on_file). Such a run adds to
+the file and replaces nothing of it: a record of any pass that takes the slug or the feature of a record the file holds
+is set aside and the file's record stays exactly (keep_file_records), and a target whose key has a row in the file
+writes that row exactly, with only the slugs and explanations of this run's records new to the file appended
+(adds_only). The run then checks
 only the events the targets came from (the unplaced events with a waterbody text, already resolved when the targets
 were collected) against its records, not every event twice (evaluate_unplaced). The last line gives the seconds of
 each phase and why the run stopped. (Run 41788856038 took 11 minutes with --budget-s 300: 42 s loading the targets
@@ -2400,6 +2404,18 @@ def recheck_osm_lakes(rows: list[dict], targets: list[dict] | None, existing: di
     return actions
 
 
+def recheck_additions(recs: list[dict], targets: list[dict]) -> tuple[list[dict], set, list[dict]]:
+    """A run with --wall-s: (this run's records in public form after the two rechecks of the final write, the slugs the
+    rechecks dropped or whose rows they moved to another record, the actions). recheck_remainders and recheck_osm_lakes
+    see this run's records and the target rows given (the rows new to the file) only, never a record or row the file
+    held; a probe row naming every record shows which slugs the rows no longer name."""
+    adds = [public_record(r) for r in recs]
+    probe = {"slugs": [r["slug"] for r in adds]}
+    actions = recheck_remainders(adds, list(targets) + [probe])
+    actions += recheck_osm_lakes(adds, list(targets) + [probe])
+    return adds, {r["slug"] for r in recs} - set(probe["slugs"]), actions
+
+
 def resolve_existing_duplicates(doc: dict, existing: dict, states, when: str | None = None) -> tuple[dict, list[dict], dict]:
     """The state build's records that duplicate an openboatlaunch record now on file (2026-11-04: the NC, GA and FL
     records were built while openboatlaunch's extracts for those states were absent, so 'record' rows and the
@@ -2608,13 +2624,14 @@ def held_rows(path=None) -> dict:
     return on_file(path)[0]
 
 
-def on_file(path=None) -> tuple[dict, set, dict]:
+def on_file(path=None) -> tuple[dict, set, dict, dict]:
     """(held_rows, the slugs of every record the file on disk holds, {water_identity: slug} of every record that has
-    one), whatever a record's geometry; the identities are merge_waters' (water_identity), the first slug of each."""
+    one, {target_key: target row} of every row), whatever a record's geometry; the identities are merge_waters'
+    (water_identity), the first slug of each."""
     try:
         d = read_json(path or OUT) or {}
     except ValueError:
-        return {}, set(), {}
+        return {}, set(), {}, {}
     waters = [r for r in d.get("waters") or [] if isinstance(r, dict) and r.get("slug")]
     slugs = {r["slug"] for r in waters}
     ids = {}
@@ -2624,7 +2641,7 @@ def on_file(path=None) -> tuple[dict, set, dict]:
             ids.setdefault(k, r["slug"])
     # the last row of a key stands for it, as in merge_targets
     rows = {target_key(r): r for r in d.get("targets") or [] if isinstance(r, dict)}
-    return {k: r for k, r in rows.items() if r.get("slugs") and all(s in slugs for s in r["slugs"])}, slugs, ids
+    return {k: r for k, r in rows.items() if r.get("slugs") and all(s in slugs for s in r["slugs"])}, slugs, ids, rows
 
 
 def slug_towns(r: dict) -> list[str]:
@@ -2874,7 +2891,7 @@ def describe_write(info: dict) -> str:
 
 def write_output(recs, targets_out, skipped, problems, partial: bool, stats=None, keep=(),
                  final: bool = False, rebuild: bool = False, scope_states=None, rows_from=None,
-                 stats_key: str = "report_names") -> dict:
+                 stats_key: str = "report_names", keep_rows: bool = False) -> dict:
     """Write OUT, merged into the file on disk (merge_waters, merge_targets when partial): a checkpoint
     (final=False) or a partial final write (--limit) never drops a record. The final write of a full run
     (final=True) with fewer records than the file holds still merges (nothing is dropped) and notes it in
@@ -2886,7 +2903,11 @@ def write_output(recs, targets_out, skipped, problems, partial: bool, stats=None
     stats (when final) is this run's statistics per state, written under stats.state_builds.<ST>.
     rows_from ('reports': a --names run, with scope_states): only the state's report-name rows are merged (the state
     build's rows stay exactly) and the statistics go under stats.state_builds.<ST>.report_names, the rest kept
-    (stats_key: a --hand-only run's go under report_names_hand_only, so the full --names build's stay, 2026-11-06)."""
+    (stats_key: a --hand-only run's go under report_names_hand_only, so the full --names build's stay, 2026-11-06).
+    keep_rows (a run with --wall-s): the file's target rows are kept with this run's over them (merge_targets) and no
+    warning is noted, as for a stopped run, whether or not this run reached every target; the records written are the
+    file's exactly as read, in its order, followed by this run's sorted by slug (no merge_waters), and the rechecks
+    are left to the caller, which runs them on this run's records only (recheck_additions)."""
     done = [r for r in recs if r.get("slug")]
     run_rows = list(keep) + [public_record(r) for r in done]
     try:
@@ -2901,7 +2922,7 @@ def write_output(recs, targets_out, skipped, problems, partial: bool, stats=None
     # leaving names for the next run) merges like any other: the file never loses a record. It is noted in
     # the summary (stats.write.warning) rather than refused; only --rebuild drops records, on purpose.
     warning = None
-    if final and not partial and not rebuild and not scope_states and len(run_rows) < len(old_rows):
+    if final and not partial and not keep_rows and not rebuild and not scope_states and len(run_rows) < len(old_rows):
         warning = (f"this run resolved {len(run_rows)} records and the file holds {len(old_rows)}; the "
                    f"{len(old_rows) - len(run_rows)} not resolved this run were kept from the file (failed requests, "
                    f"the OSM time budget, or changed targets); --rebuild replaces the file with this run's records")
@@ -2912,6 +2933,8 @@ def write_output(recs, targets_out, skipped, problems, partial: bool, stats=None
     kept_built = [r for r in old_rows if r.get("state") in keep_states]
     if replace:
         rows = sorted(run_rows + [r for r in kept_built if r.get("slug") not in run_slugs], key=lambda r: r.get("slug") or "")
+    elif keep_rows:
+        rows = list(old_rows) + sorted(run_rows, key=lambda r: r.get("slug") or "")
     else:
         rows = merge_waters(old_rows, run_rows)
     info = {"mode": "rebuild" if replace else "merge", "existing_records": len(old_rows),
@@ -2922,7 +2945,8 @@ def write_output(recs, targets_out, skipped, problems, partial: bool, stats=None
     if warning:
         info["warning"] = warning
         print(f"  note: {warning}", flush=True)
-    targets_rows = merge_targets(prev.get("targets") or [], targets_out) if partial and not replace else targets_out
+    targets_rows = merge_targets(prev.get("targets") or [], targets_out) if (partial or keep_rows) and not replace \
+        else targets_out
     if scope_states:
         builds = dict((prev.get("stats") or {}).get("state_builds") or {})
         if final:
@@ -2951,10 +2975,14 @@ def write_output(recs, targets_out, skipped, problems, partial: bool, stats=None
             if targets_rows is targets_out:
                 targets_rows = list(targets_out) + [r for r in prev.get("targets") or [] if r.get("state") in keep_states]
             skipped = list(skipped) + [r for r in prev.get("skipped") or [] if r.get("state") in keep_states]
-    # a remainder that lies on its river's outline as it is on this machine is cut again or dropped (recheck_remainders)
-    rechecked = recheck_remainders(rows, targets_rows)
-    # an OpenStreetMap lake lying on an existing lake's outline is that lake's copy and is dropped (recheck_osm_lakes)
-    rechecked += recheck_osm_lakes(rows, targets_rows)
+    rechecked = []
+    if not keep_rows:
+        # a remainder that lies on its river's outline as it is on this machine is cut again or dropped
+        # (recheck_remainders)
+        rechecked = recheck_remainders(rows, targets_rows)
+        # an OpenStreetMap lake lying on an existing lake's outline is that lake's copy and is dropped
+        # (recheck_osm_lakes)
+        rechecked += recheck_osm_lakes(rows, targets_rows)
     if rechecked:
         problems = list(problems) + [f"{a['slug']}: {a['action']} ({a['why']})" for a in rechecked]
     write_rows_json(OUT, {
@@ -3979,6 +4007,11 @@ OSM_JOIN_MAX_KM = 10.0
 OSM_SEVERAL = "OpenStreetMap has several waters of this name here (parts {gap:.0f} km apart)"
 OSM_ON_FILE = "a water record of this name is in the file ({slug}): the OSM fallback's answer is not used"
 OSM_FEATURE_ON_FILE = "the file holds this OpenStreetMap feature as {slug}: the OSM fallback's answer is not used"
+# With --wall-s a record of another pass that takes the slug of a record the file holds, with another feature, is set
+# aside and its target row gives this reason when no record is left on it; one with the feature of a file record leaves
+# the file's slug on the row and its explanation ends with FEATURE_KEPT (keep_file_records).
+RUN_ON_FILE = "a water record of this name is in the file ({slug}): this run's record is not used"
+FEATURE_KEPT = "; the file's record of this feature is kept"
 
 
 def left_of(budget: float | None, end: float | None, now: float | None = None) -> float | None:
@@ -4221,8 +4254,11 @@ class Run:
         self.file_held = None                   # --wall-s: held_rows() of the file at the run's start
         self.file_slugs, self.file_ids = set(), {}  # --wall-s: every slug and feature of the file at the run's start
         self.held = {}                          # id(row) -> the file's row: the OSM fallback's answer set aside
+        self.file_rows = {}                     # --wall-s: {target_key: row} of the file at the run's start
 
     def attach(self, rec, row, t, how):
+        if getattr(self, "net_end", None) is not None:     # each record's own explanation on the row (adds_only)
+            row.setdefault("_hows", []).append((rec, how))
         rec["_targets"].append(row)
         tc, n = target_point_towns(t, self.towns, rec["_geom"])
         rec["_weight"] += n
@@ -4550,6 +4586,35 @@ class Run:
         held = getattr(self, "held", {}).get(id(row))
         return held if held is not None and not row["how"] else out
 
+    def adds_only(self, row, out: dict, gone=frozenset()) -> tuple[dict, str | None]:
+        """With --wall-s, (the row written, how) for a target row whose finished form is out. A target whose key has a
+        row in the file at the run's start writes that row exactly ("kept") or, when this run attached records new to
+        the file to it, that row with their slugs appended to `slugs` and their explanations to `how` in the run's
+        order, and `reason` null and no `reason_detail` when the file's row named no slug ("gained"); every other field
+        stays as the file has it. A record in gone (one the final rechecks dropped, or whose rows they moved) is no
+        gain. Any other target writes out (None). Measured on an hourly run's saved state (January 2027): of the file's
+        16,948 row keys the run rewrote 236, 70 of them losing their reach_slugs and 121 their outfall counts, while
+        15 gained a record new to the file and 7 reason rows were mapped."""
+        old = (getattr(self, "file_rows", None) or {}).get(target_key(out))
+        if getattr(self, "net_end", None) is None or old is None:
+            return out, None
+        have, on_file_ = set(old.get("slugs") or []), getattr(self, "file_slugs", set())
+        slugs, hows = [], []
+        for rec, how in row.get("_hows") or []:
+            s = rec.get("slug")
+            if not s or s in on_file_ or s in have or s in gone or not any(x is rec for x in row["_recs"]):
+                continue            # a record the file holds, set aside, moved to another record or by a recheck
+            if s not in slugs:
+                slugs.append(s)
+            hows.append(how)
+        if not slugs:
+            return old, "kept"
+        new = {**old, "slugs": list(old.get("slugs") or []) + slugs, "how": list(old.get("how") or []) + hows}
+        if not old.get("slugs"):
+            new["reason"] = None
+            new.pop("reason_detail", None)
+        return new, "gained"
+
     def not_reached(self, t) -> dict:
         row = self.new_row(t)
         row["reason"] = f"{NOT_REACHED} ({self.stopped}); the next run resumes"
@@ -4852,8 +4917,8 @@ class Run:
         are given again after each pass that sets a record aside, since another fallback record may then take a slug
         the file holds; the passes end because each one sets at least one record aside or is the last. main calls it
         after the fallback, so the hand records are built as if those targets had no answer, and again just before the
-        final slugs are given, on the same records. Returns the number of target rows set aside (by the slug, by the
-        feature)."""
+        final slugs are given, on the same records. The records of the other passes stay in the run's set
+        (keep_file_records). Returns the number of records set aside (by the slug, by the feature)."""
         if getattr(self, "net_end", None) is None:
             return 0, 0
         slugs, ids = getattr(self, "file_slugs", set()), getattr(self, "file_ids", {})
@@ -4874,25 +4939,74 @@ class Run:
             if not drop:
                 break
             for k, rec, why, by in drop:
-                del self.feats[k]
-                for row in rec["_targets"]:
-                    # only this record and its own explanation leave the row; the reason it had before the
-                    # fallback, with the set-aside reason after it, comes back only when no record remains on it
-                    row["_recs"] = [x for x in row["_recs"] if x is not rec]
-                    own = row.pop("_osm_how", None)
-                    if own in row["how"]:
-                        row["how"].remove(own)
-                    before = row.pop("_reason_before_osm", None)
-                    if not row["_recs"] and not row["slugs"]:
-                        row["reason"] = f"{before}; {why}" if before else why
-                    n_slug += by == "slug"
-                    n_feature += by == "feature"
+                self.leave_rows(k, rec, why)
+                n_slug += by == "slug"
+                n_feature += by == "feature"
         for r, slug, present in had:    # the final slugs are given in main
             if present:
                 r["slug"] = slug
             else:
                 r.pop("slug", None)
         return n_slug, n_feature
+
+    def leave_rows(self, k, rec, why: str) -> None:
+        """A record set aside: it leaves the run's set and its target rows with its own explanation and reach ids; a
+        row left with no record takes the reason why after the reason it had (a fallback record's row: the reason it
+        had before the fallback answered)."""
+        del self.feats[k]
+        for row in rec["_targets"]:
+            if k[0] != "osm":
+                row["_recs"] = [x for x in row["_recs"] if x is not rec]
+                row["_epa"] = [(ids_, x) for ids_, x in row.get("_epa") or [] if x is not rec]
+                for h in [h for x, h in row.get("_hows") or [] if x is rec]:
+                    if h in row["how"]:
+                        row["how"].remove(h)
+                if not row["_recs"] and not row["slugs"]:
+                    row["reason"] = f"{row['reason']}; {why}" if row["reason"] else why
+                continue
+            # only this record and its own explanation leave the row; the reason it had before the
+            # fallback, with the set-aside reason after it, comes back only when no record remains on it
+            row["_recs"] = [x for x in row["_recs"] if x is not rec]
+            own = row.pop("_osm_how", None)
+            if own in row["how"]:
+                row["how"].remove(own)
+            before = row.pop("_reason_before_osm", None)
+            if not row["_recs"] and not row["slugs"]:
+                row["reason"] = f"{before}; {why}" if before else why
+
+    def keep_file_records(self, recs: list[dict]) -> tuple[list[dict], int, int]:
+        """With --wall-s, after the final slugs are given: (the records to write, set aside by the slug, by the
+        feature). A record with the feature of a record the file held at the run's start (file_ids) stays in the run's
+        set through the hand records and the final slugs, as the file's record's stand-in, so every other record gets
+        the slug it gets without a wall; it is not written, and its target rows name the file's slug in its place, its
+        explanation followed by FEATURE_KEPT. Then a record that takes the slug of a file record without its feature is
+        set aside (leave_rows; RUN_ON_FILE, or OSM_ON_FILE for a fallback record) and the slugs are given again, until
+        none does."""
+        slugs, ids = getattr(self, "file_slugs", set()), getattr(self, "file_ids", {})
+        stand = {id(r) for r in recs if water_identity(r) in ids}
+        live, n_slug = list(recs), 0
+        while True:
+            drop = [r for r in live if id(r) not in stand and r.get("slug") in slugs]
+            if not drop:
+                break
+            for rec in drop:
+                k = next(k for k, r in self.feats.items() if r is rec)
+                self.leave_rows(k, rec, (OSM_ON_FILE if k[0] == "osm" else RUN_ON_FILE).format(slug=rec["slug"]))
+                n_slug += 1
+            live = [r for r in live if all(r is not x for x in drop)]
+            assign_slugs(live, self.existing, self.previous, self.kept_rows)
+        for rec in live:
+            if id(rec) not in stand:
+                continue
+            kept = {"slug": ids[water_identity(rec)], "_kept": True}
+            for row in rec["_targets"]:
+                # the file's record of the same feature takes this record's place on the row
+                row["_recs"] = [kept if x is rec else x for x in row["_recs"]]
+                row["_epa"] = [(ids_, kept if x is rec else x) for ids_, x in row.get("_epa") or []]
+                for h in [h for x, h in row.get("_hows") or [] if x is rec]:
+                    if h in row["how"]:
+                        row["how"][row["how"].index(h)] = h + FEATURE_KEPT
+        return [r for r in live if id(r) not in stand], n_slug, len(stand)
 
     def checkpoint(self, i, n):
         """The file written with what is built so far, every CHECKPOINT_EVERY new records. A run with --wall-s writes
@@ -4984,6 +5098,11 @@ def main(argv=None):
         ap.error("--recheck needs --names")
     if args.hand_only and not args.names:
         ap.error("--hand-only needs --names")
+    if args.rebuild and args.wall_s:
+        ap.error("--rebuild would drop the records of the file that a run with --wall-s keeps")
+    if args.wall_s and (args.osm_only or args.state or args.names or args.tidy):
+        ap.error("a run with --wall-s keeps every record and row of the file; --osm-only, --state, --names and --tidy "
+                 "builds are run without it")
     if args.names:
         if args.rebuild or args.osm_only or args.tidy or (args.state and len(args.state) > 1):
             ap.error("--names takes one --state and no --rebuild, --osm-only or --tidy")
@@ -5027,7 +5146,7 @@ def main(argv=None):
     run = Run(nhd, states, towns, existing, args, http, skipped_reason)
     run.net_end = net_end
     if net_end is not None:
-        run.file_held, run.file_slugs, run.file_ids = on_file()
+        run.file_held, run.file_slugs, run.file_ids, run.file_rows = on_file()
     todo = targets[:args.limit] if args.limit else targets
     mark = time.monotonic()
     unreached = []
@@ -5078,14 +5197,29 @@ def main(argv=None):
         by_slug, by_feature = by_slug + s, by_feature + f
         recs = [r for r in feats.values() if not r.get("_existing")]
         by_row = sum(1 for _, row in run.osm_queue[:args.osm_max] if id(row) in run.held)
-        print(f"  OSM fallback answers set aside, the file's records kept: {by_row + by_slug + by_feature} targets "
-              f"({by_row} by the file's row, {by_slug} by the record's slug, {by_feature} by the record's feature)",
-              flush=True)
     assign_slugs(recs, existing, run.previous, run.kept_rows)
+    if net_end is not None:
+        # the records with a file record's feature are left out here, after the final slugs (keep_file_records)
+        recs, s, f = run.keep_file_records(recs)
+        by_slug, by_feature = by_slug + s, by_feature + f
     problems += validate(recs, states)
     taken = set(existing)
     problems += [f"slug {r['slug']} collides with an existing record" for r in recs if r["slug"] in taken]
     rows = [run.kept_row(r, out) for r, out in zip(target_rows, finish_rows(target_rows))]
+    adds = None
+    if net_end is not None:
+        # the rechecks of the final write look only at this run's new records and the rows new to the file, before
+        # the rows of the file gain anything; the slugs they drop or move away are no gain (recheck_additions)
+        adds, moved, rechecked = recheck_additions([r for r in recs if r.get("slug")],
+                                                   [out for out in rows if target_key(out) not in run.file_rows])
+        problems += [f"{a['slug']}: {a['action']} ({a['why']})" for a in rechecked]
+        # a target whose key has a row in the file writes that row, gaining only this run's new records (adds_only)
+        done = [run.adds_only(r, out, moved) for r, out in zip(target_rows, rows)]
+        rows = [w for w, _ in done]
+        ways = Counter(how for _, how in done)
+        print(f"  records set aside, the file's kept: {by_slug + by_feature} ({by_slug} by slug, {by_feature} by "
+              f"feature); rows kept as the file has them: {ways['kept']}; rows that gained a record: "
+              f"{ways['gained']}; OSM fallback answers set aside by the file's row: {by_row}", flush=True)
     unmapped = [r for r in rows if not r["slugs"] and not r["reason"]]
     problems += [f"target {r['state']} {r['name']}: neither mapped nor given a reason" for r in unmapped]
 
@@ -5109,8 +5243,10 @@ def main(argv=None):
     if run.stopped:
         stats_out["stopped"] = run.stopped
     try:
-        info = write_output(recs, rows, skipped_list(skipped_reason), problems, partial=bool(args.limit or run.stopped),
-                            stats=stats_out, final=True, rebuild=args.rebuild and not run.stopped)
+        info = write_output([] if adds is not None else recs, rows, skipped_list(skipped_reason), problems,
+                            partial=bool(args.limit or run.stopped), keep=adds or (),
+                            stats=stats_out, final=True, rebuild=args.rebuild and not run.stopped,
+                            keep_rows=net_end is not None)
     except WriteRefused as ex:
         print(f"\nNOT WRITTEN: {error_detail(ex)}")
         for p in problems[:40]:
@@ -6524,6 +6660,8 @@ TOOL_DETAIL = [
      "a water of this name is already on record; the map service's (OpenStreetMap) answer of {date} was set aside"),
     (re.compile(r"the file holds this OpenStreetMap feature as [a-z0-9-]+: the OSM fallback's answer is not used"),
      "this water is already on record; the map service's (OpenStreetMap) answer of {date} was set aside"),
+    (re.compile(r"a water record of this name is in the file \([a-z0-9-]+\): this run's record is not used"),
+     "a water of this name is already on record"),
 ]
 
 
