@@ -15,6 +15,17 @@ extraction on the runner. --backfill YEAR reads discovered charts from that year
 normal reads request this year and the previous year. Cached charts are checked
 at most daily. --file replays saved home HTML and does not fetch charts.
 
+The turn of a year (2027-01-01): the county posts a year's chart some time after
+the year begins. A download page that lists last year's chart and none for this
+year is a clean check, and every chart it lists in the window is read; a page that
+lists neither is an error. While this year's chart is not listed, a PDF link on
+the county's host whose file name or label names this year and the word
+"closure", and that discover_charts does not take as a chart, is an error too, so
+a new chart under another name is not missed. A PDF is told by the path of its
+address, so a query or a fragment does not hide it; the folders of the address
+(an upload folder names the month of the upload) are not read for the year.
+meta.charts_listed keeps the years the page listed. The year comes from clock().
+
 Native home HTML read on the runner 2026-12-10: notices may be listed under an
 area link ("Huntington Harbour:" then Coral Cay Beach and others); each listed
 notice carries the area in its text. The empty advisory list reads "advisory
@@ -40,12 +51,12 @@ from collections import defaultdict
 from datetime import datetime, timedelta, timezone
 from html.parser import HTMLParser
 from pathlib import Path
-from urllib.parse import urljoin, urlparse
+from urllib.parse import unquote, urljoin, urlparse
 
 import requests
 from pypdf import PdfReader
 
-from common import BUILD_DIR, EVENTS_DIR, HEADERS, error_detail, error_text, event, now_iso, read_json, write_events, write_json
+from common import BUILD_DIR, EVENTS_DIR, HEADERS, error_detail, error_text, event, read_json, write_events, write_json
 from ingest.ca_county_beach_common import TZ, day, digest, retain, text
 
 SOURCE_ID = 'ca-ocbeachinfo'
@@ -53,6 +64,13 @@ PAGE = 'https://ocbeachinfo.com/'
 DOWNLOAD = PAGE + 'download/'
 STATE_FILE = BUILD_DIR / 'ca-ocbeachinfo-state.json'
 AUTHORITY = 'Orange County Health Care Agency, Ocean Water Protection Program'
+HOSTS = ('ocbeachinfo.com', 'www.ocbeachinfo.com')
+CHART_NAME = re.compile(r'(?i)Closure[-_ ]Chart[-_ ](\d{4})')
+
+
+def clock():
+    """The time of the read, in UTC: the one place the reader takes the clock."""
+    return datetime.now(timezone.utc)
 
 
 def chart_url(year):
@@ -349,14 +367,37 @@ def discover_charts(html):
     charts = {}
     for href, label in parser.links:
         url = urljoin(DOWNLOAD, href)
-        if urlparse(url).hostname not in ('ocbeachinfo.com', 'www.ocbeachinfo.com'):
+        if urlparse(url).hostname not in HOSTS:
             continue
-        m = re.search(r'(?i)Closure[-_ ]Chart[-_ ](\d{4})', url)
+        m = CHART_NAME.search(url)
         if m and url.lower().endswith('.pdf'):
             charts[int(m[1])] = url
     if not charts:
         raise ValueError('county closure chart links are missing')
     return charts
+
+
+def other_closure_pdfs(html, year, charts):
+    """While the year's chart is not among charts (discover_charts), the PDF links on the county's host whose file
+    name or label names the year and the word "closure" and that discover_charts does not take as a chart (the
+    year's chart posted under another name). A PDF is told by the path of the parsed address; the file name is the
+    path's last part."""
+    if year in charts:
+        return []
+    parser = PageParser()
+    parser.feed(html)
+    found = []
+    for href, label in parser.links:
+        url = urljoin(DOWNLOAD, href)
+        parts = urlparse(url)
+        if parts.hostname not in HOSTS or not unquote(parts.path).lower().endswith('.pdf'):
+            continue
+        if CHART_NAME.search(url) and url.lower().endswith('.pdf'):
+            continue                            # discover_charts takes it as a chart
+        words = f"{unquote(parts.path.rsplit('/', 1)[-1])} {label}"
+        if re.search(rf'(?<!\d){year}(?!\d)', words) and re.search(r'(?i)(?<![a-z])closures?(?![a-z])', words):
+            found.append(url)
+    return found
 
 
 def pdf_text(data):
@@ -383,10 +424,10 @@ def main(argv=None):
     state_path = Path(args.state) if args.state else STATE_FILE
     previous = (read_json(out, {}) or {}).get('records', [])
     state = read_json(state_path, {}) or {}
-    at = now_iso()
+    at = clock().replace(microsecond=0).isoformat().replace('+00:00', 'Z')
     session = requests.Session()
     session.headers.update(HEADERS)
-    errors, new, charts_read = [], [], []
+    errors, new, charts_read, charts_listed = [], [], [], []
     try:
         html = Path(args.file).read_text() if args.file else get(session, PAGE).text
         new = current_records(parse_current(html), at)
@@ -404,14 +445,20 @@ def main(argv=None):
                 errors.append(error_text(exc))
     else:
         last = datetime.fromisoformat(state['charts_checked_at'].replace('Z', '+00:00')) if state.get('charts_checked_at') else None
-        if args.backfill is not None or last is None or datetime.now(timezone.utc) - last >= timedelta(days=1):
+        if args.backfill is not None or last is None or clock() - last >= timedelta(days=1):
             try:
-                charts = discover_charts(get(session, DOWNLOAD).text)
-                year = datetime.now(TZ).year
+                download = get(session, DOWNLOAD).text
+                charts = discover_charts(download)
+                charts_listed = sorted(charts)
+                year = clock().astimezone(TZ).year
+                if other_closure_pdfs(download, year, charts):
+                    errors.append(error_text(ValueError('county download page links a closure PDF for this year '
+                                                        'that is not in the chart form')))
                 since = args.backfill if args.backfill is not None else year - 1
+                # early in a year the county lists last year's chart and none yet for this year: a clean check
                 selected = {y: url for y, url in charts.items() if since <= y <= year}
-                if not selected or (year not in selected and year > max(charts)):
-                    raise ValueError('county current-year closure chart is unavailable')
+                if not selected:
+                    raise ValueError('county closure charts for this year and last are unavailable')
                 for y, url in sorted(selected.items()):
                     try:
                         new.extend(chart_records(pdf_text(get(session, url).content), url, at, y))
@@ -427,6 +474,7 @@ def main(argv=None):
     records = redact_events(records)
     write_events(SOURCE_ID, records, ok=not errors, partial=bool(errors), error='; '.join(errors) or None, path=out,
                  meta={'registry_ids': [SOURCE_ID], 'page': PAGE, 'charts_read': charts_read,
+                       'charts_listed': charts_listed,
                        'time_basis': 'County posting, closure and reopening dates, Pacific day precision.',
                        'caveat': 'Current notices are retained when they leave the list; disappearance gives no reopening date.'})
     print(f'{SOURCE_ID}: {len(new)} rows read; {len(records)} retained records; {len(errors)} chart errors')

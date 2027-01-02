@@ -1,0 +1,2031 @@
+{
+ "fetched_at": "2027-01-01T22:15:57Z",
+ "records": [
+  {
+   "event_id": "ri-ridem-shellfish-closure-page:areas-10pj-e-10pj-n:20261226T150651Z",
+   "source_id": "ri-ridem-shellfish-closure-page",
+   "source_record_id": "areas-10pj-e-10pj-n:20261226T150651Z",
+   "parent_event_id": null,
+   "event_type": "shellfish_closure",
+   "status": "advisory_active",
+   "discharger_id": null,
+   "discharger_name": null,
+   "npdes_permit": null,
+   "outfall_id": null,
+   "outfall_name": null,
+   "waterbody_text": "Pt Judith Pond Conditional Areas (Areas 10PJ-N, 10PJ-E)",
+   "water_slugs": [
+    "point-judith-pond-ri"
+   ],
+   "water_match": "geometry",
+   "lat": 41.412,
+   "lon": -71.504,
+   "coord_source": "area_point",
+   "coord_precision_m": null,
+   "started_at": "2026-12-26T15:06:51Z",
+   "ended_at": null,
+   "time_precision": "poll",
+   "reported_at": null,
+   "published_at": "2027-01-01",
+   "source_updated_at": "2027-01-01",
+   "fetched_at": "2027-01-01T22:15:57Z",
+   "material": null,
+   "volume_gal": null,
+   "volume_text": null,
+   "estimate_flag": "unknown",
+   "authority": "Rhode Island Department of Environmental Management (DEM), Office of Water Resources shellfish program",
+   "advice_text": "Shellfish harvest closure (Rhode Island DEM): Pt Judith Pond Conditional Areas (Areas 10PJ-N, 10PJ-E), CLOSED. Scheduled to reopen: SUNRISE 1/5 (DEM's schedule, not a confirmed reopening). DEM's table updated 2027-01-01.",
+   "advice_window_hours": null,
+   "advice_window_basis": null,
+   "source_url": "https://dem.ri.gov/shellfish",
+   "raw": {
+    "area_key": "areas-10pj-e-10pj-n",
+    "location": "Pt Judith Pond Conditional Areas (Areas 10PJ-N, 10PJ-E)",
+    "area_codes": [
+     "10PJ-N",
+     "10PJ-E"
+    ],
+    "footnote_mark": false,
+    "status_text": "CLOSED",
+    "scheduled_reopen": {
+     "text": "SUNRISE 1/5",
+     "basis": "DEM's stated plan for reopening, as DEM wrote it: not a confirmed reopening, and never used as an end"
+    },
+    "scheduled_reopen_passed": null,
+    "table_updated": "2027-01-01",
+    "table_updates": [
+     {
+      "updated": "2026-12-25",
+      "scheduled_reopen": "SUNRISE 1/1",
+      "seen_at": "2026-12-26T15:06:51Z"
+     },
+     {
+      "updated": "2026-12-28",
+      "scheduled_reopen": "SUNRISE 1/5",
+      "seen_at": "2026-12-28T19:59:51Z"
+     },
+     {
+      "updated": "2027-01-01",
+      "scheduled_reopen": "SUNRISE 1/5",
+      "seen_at": "2027-01-01T22:15:57Z"
+     }
+    ],
+    "rain_totals_text": "Closure rain totals: TF Green Airport = 1.31.\", Taunton = 1.31\", Westerly = 1.60\"",
+    "reason": null,
+    "reason_basis": "DEM's table gives no cause per area; its heading lists conditional-area (rain) closures and emergency closures (harmful algal blooms, sewage releases) together",
+    "start_basis": "this site's first read of DEM's table that listed the closure: DEM's table gives no closure date, and its 'Updated' date is the table's publication, not the closure's start",
+    "time_zone": "America/New_York",
+    "_first_seen_at": "2026-12-26T15:06:51Z",
+    "_last_seen_in_source": "2027-01-01T22:15:57Z",
+    "_poll_confirmed": true,
+    "page_url": "https://dem.ri.gov/shellfish",
+    "state": "RI",
+    "_point_extent_only": true,
+    "point_basis": "a point inside the area: the representative point of DEM's own polygon for it (Shellfish Harvest Restrictions layer, June 2026), 0.001 degree; the marker of a part of the water, which is never coloured whole",
+    "area_polygon": {
+     "layer": "https://risegis.ri.gov/hosting/rest/services/RIDEM/Shellfish_Harvest_Restrictions_FS/FeatureServer/0",
+     "objectids": [
+      110,
+      111
+     ],
+     "sfcid": "GA10-8, GA10-9",
+     "layer_name": "Point Judith Pond",
+     "edition": "June 2026"
+    },
+    "water_basis": "DEM names Point Judith Pond; 94 and 91 percent of its two parts lie in its record"
+   },
+   "parse_error": null,
+   "duplicate_of": null
+  },
+  {
+   "event_id": "ri-ridem-shellfish-closure-page:areas-9:20261227T164531Z",
+   "source_id": "ri-ridem-shellfish-closure-page",
+   "source_record_id": "areas-9:20261227T164531Z",
+   "parent_event_id": null,
+   "event_type": "shellfish_closure",
+   "status": "advisory_active",
+   "discharger_id": null,
+   "discharger_name": null,
+   "npdes_permit": null,
+   "outfall_id": null,
+   "outfall_name": null,
+   "waterbody_text": "Narragansett Bay area GA9",
+   "water_slugs": [
+    "narragansett-bay-ri"
+   ],
+   "water_match": "geometry",
+   "lat": 41.623,
+   "lon": -71.367,
+   "coord_source": "area_point",
+   "coord_precision_m": null,
+   "started_at": "2026-12-25T00:00:00-05:00",
+   "ended_at": null,
+   "time_precision": "day",
+   "reported_at": null,
+   "published_at": "2026-12-28",
+   "source_updated_at": "2026-12-28",
+   "fetched_at": "2027-01-01T20:52:39Z",
+   "material": null,
+   "volume_gal": null,
+   "volume_text": null,
+   "estimate_flag": "unknown",
+   "authority": "Rhode Island Department of Environmental Management (DEM), Office of Water Resources shellfish program",
+   "advice_text": "Shellfish harvest closure (Rhode Island DEM's emergency closure notice, for excess rain): Narragansett Bay area GA9. DEM's notice gave the closing as sunrise on 12/25/2026 and now gives the reopening as sunrise on 1/1/2027 (DEM's schedule, not a confirmed reopening). DEM's page updated 2026-12-28.",
+   "advice_window_hours": null,
+   "advice_window_basis": null,
+   "source_url": "https://dem.ri.gov/shellfish",
+   "raw": {
+    "area_key": "areas-9",
+    "location": "Narragansett Bay area GA9",
+    "area_codes": [
+     "9"
+    ],
+    "notice_code": "GA9",
+    "listed_by": "notice",
+    "notice_heading": "EXCESS RAIN EMERGENCY SHELLFISH CLOSURES:",
+    "notice_paragraph": "The following areas are CLOSED and are scheduled to reopen at sunrise on 1/1/2027:",
+    "notice_item": "Narragansett Bay areas GA3 and GA9",
+    "notice_close_text": "SUNRISE on 12/25/2026",
+    "scheduled_reopen": {
+     "text": "sunrise on 1/1/2027",
+     "at": "2027-01-01",
+     "precision": "day",
+     "basis": "DEM's stated plan for reopening, as DEM wrote it: not a confirmed reopening, and never used as an end"
+    },
+    "scheduled_reopen_passed": false,
+    "table_updated": "2026-12-28",
+    "rain_totals_text": null,
+    "reason": "excess rain",
+    "reason_basis": "the heading of DEM's notice, which names the cause for every area it lists",
+    "start_basis": "the day DEM's emergency-closure notice gives for the area's closing, as DEM wrote it; the notice gives no clock time",
+    "time_zone": "America/New_York",
+    "_first_seen_at": "2026-12-27T16:45:31Z",
+    "_last_seen_in_source": "2027-01-01T20:52:39Z",
+    "_poll_confirmed": true,
+    "page_url": "https://dem.ri.gov/shellfish",
+    "state": "RI",
+    "notice_updates": [
+     {
+      "updated": "2026-12-25",
+      "paragraph": "The following areas will CLOSE at SUNRISE on 12/25/2026 and are scheduled to reopen at sunrise on 1/1/2027:",
+      "item": "Narragansett Bay areas GA3 and GA9",
+      "scheduled_reopen": "sunrise on 1/1/2027",
+      "seen_at": "2026-12-27T16:45:31Z"
+     },
+     {
+      "updated": "2026-12-28",
+      "paragraph": "The following areas are CLOSED and are scheduled to reopen at sunrise on 1/1/2027:",
+      "item": "Narragansett Bay areas GA3 and GA9",
+      "scheduled_reopen": "sunrise on 1/1/2027",
+      "seen_at": "2026-12-29T03:36:10Z"
+     }
+    ],
+    "_point_extent_only": true,
+    "point_basis": "a point inside the area: the representative point of DEM's own polygon for it (DEM's shellfish restriction areas as published by RIGIS, 'Shellfishing Restriction Areas (June 2026)', last edited 2026-12-23, read 2026-12-28), 0.001 degree; the marker of a part of the water, which is never coloured whole",
+    "area_polygon": {
+     "layer": "https://services1.arcgis.com/HAt3zp2GOzn12Lxk/arcgis/rest/services/Shellfish_Harvest_Restrictions/FeatureServer/0",
+     "objectids": [
+      101
+     ],
+     "sfcid": "GA9",
+     "layer_name": "West Middle Bay",
+     "edition": "June 2026",
+     "published_by": "RIGIS",
+     "layer_title": "Shellfishing Restriction Areas (June 2026)",
+     "layer_last_edit": "2026-12-23",
+     "read": "2026-12-28"
+    },
+    "water_basis": "West Middle Bay has no record here; 99.9 percent of the area lies in the Narragansett Bay record",
+    "_held_unread": "the read was partial (1 row(s) unread): held as it was"
+   },
+   "parse_error": null,
+   "duplicate_of": null
+  },
+  {
+   "event_id": "ri-ridem-shellfish-closure-page:areas-3:20261227T164531Z",
+   "source_id": "ri-ridem-shellfish-closure-page",
+   "source_record_id": "areas-3:20261227T164531Z",
+   "parent_event_id": null,
+   "event_type": "shellfish_closure",
+   "status": "advisory_active",
+   "discharger_id": null,
+   "discharger_name": null,
+   "npdes_permit": null,
+   "outfall_id": null,
+   "outfall_name": null,
+   "waterbody_text": "Narragansett Bay area GA3",
+   "water_slugs": [
+    "narragansett-bay-ri"
+   ],
+   "water_match": "geometry",
+   "lat": 41.619,
+   "lon": -71.29,
+   "coord_source": "area_point",
+   "coord_precision_m": null,
+   "started_at": "2026-12-25T00:00:00-05:00",
+   "ended_at": null,
+   "time_precision": "day",
+   "reported_at": null,
+   "published_at": "2026-12-28",
+   "source_updated_at": "2026-12-28",
+   "fetched_at": "2027-01-01T20:52:39Z",
+   "material": null,
+   "volume_gal": null,
+   "volume_text": null,
+   "estimate_flag": "unknown",
+   "authority": "Rhode Island Department of Environmental Management (DEM), Office of Water Resources shellfish program",
+   "advice_text": "Shellfish harvest closure (Rhode Island DEM's emergency closure notice, for excess rain): Narragansett Bay area GA3. DEM's notice gave the closing as sunrise on 12/25/2026 and now gives the reopening as sunrise on 1/1/2027 (DEM's schedule, not a confirmed reopening). DEM's page updated 2026-12-28.",
+   "advice_window_hours": null,
+   "advice_window_basis": null,
+   "source_url": "https://dem.ri.gov/shellfish",
+   "raw": {
+    "area_key": "areas-3",
+    "location": "Narragansett Bay area GA3",
+    "area_codes": [
+     "3"
+    ],
+    "notice_code": "GA3",
+    "listed_by": "notice",
+    "notice_heading": "EXCESS RAIN EMERGENCY SHELLFISH CLOSURES:",
+    "notice_paragraph": "The following areas are CLOSED and are scheduled to reopen at sunrise on 1/1/2027:",
+    "notice_item": "Narragansett Bay areas GA3 and GA9",
+    "notice_close_text": "SUNRISE on 12/25/2026",
+    "scheduled_reopen": {
+     "text": "sunrise on 1/1/2027",
+     "at": "2027-01-01",
+     "precision": "day",
+     "basis": "DEM's stated plan for reopening, as DEM wrote it: not a confirmed reopening, and never used as an end"
+    },
+    "scheduled_reopen_passed": false,
+    "table_updated": "2026-12-28",
+    "rain_totals_text": null,
+    "reason": "excess rain",
+    "reason_basis": "the heading of DEM's notice, which names the cause for every area it lists",
+    "start_basis": "the day DEM's emergency-closure notice gives for the area's closing, as DEM wrote it; the notice gives no clock time",
+    "time_zone": "America/New_York",
+    "_first_seen_at": "2026-12-27T16:45:31Z",
+    "_last_seen_in_source": "2027-01-01T20:52:39Z",
+    "_poll_confirmed": true,
+    "page_url": "https://dem.ri.gov/shellfish",
+    "state": "RI",
+    "notice_updates": [
+     {
+      "updated": "2026-12-25",
+      "paragraph": "The following areas will CLOSE at SUNRISE on 12/25/2026 and are scheduled to reopen at sunrise on 1/1/2027:",
+      "item": "Narragansett Bay areas GA3 and GA9",
+      "scheduled_reopen": "sunrise on 1/1/2027",
+      "seen_at": "2026-12-27T16:45:31Z"
+     },
+     {
+      "updated": "2026-12-28",
+      "paragraph": "The following areas are CLOSED and are scheduled to reopen at sunrise on 1/1/2027:",
+      "item": "Narragansett Bay areas GA3 and GA9",
+      "scheduled_reopen": "sunrise on 1/1/2027",
+      "seen_at": "2026-12-29T03:36:10Z"
+     }
+    ],
+    "_point_extent_only": true,
+    "point_basis": "a point inside the area: the representative point of DEM's own polygon for it (DEM's shellfish restriction areas as published by RIGIS, 'Shellfishing Restriction Areas (June 2026)', last edited 2026-12-23, read 2026-12-28), 0.001 degree; the marker of a part of the water, which is never coloured whole",
+    "area_polygon": {
+     "layer": "https://services1.arcgis.com/HAt3zp2GOzn12Lxk/arcgis/rest/services/Shellfish_Harvest_Restrictions/FeatureServer/0",
+     "objectids": [
+      76
+     ],
+     "sfcid": "GA3",
+     "layer_name": "East Middle Bay",
+     "edition": "June 2026",
+     "published_by": "RIGIS",
+     "layer_title": "Shellfishing Restriction Areas (June 2026)",
+     "layer_last_edit": "2026-12-23",
+     "read": "2026-12-28"
+    },
+    "water_basis": "East Middle Bay has no record here; 99.8 percent of the area lies in the Narragansett Bay record",
+    "_held_unread": "the read was partial (1 row(s) unread): held as it was"
+   },
+   "parse_error": null,
+   "duplicate_of": null
+  },
+  {
+   "event_id": "ri-ridem-shellfish-closure-page:areas-1b:20261227T164531Z",
+   "source_id": "ri-ridem-shellfish-closure-page",
+   "source_record_id": "areas-1b:20261227T164531Z",
+   "parent_event_id": null,
+   "event_type": "shellfish_closure",
+   "status": "advisory_active",
+   "discharger_id": null,
+   "discharger_name": null,
+   "npdes_permit": null,
+   "outfall_id": null,
+   "outfall_name": null,
+   "waterbody_text": "Upper Bay area 1B",
+   "water_slugs": [
+    "narragansett-bay-ri"
+   ],
+   "water_match": "geometry",
+   "lat": 41.669,
+   "lon": -71.341,
+   "coord_source": "area_point",
+   "coord_precision_m": null,
+   "started_at": "2026-12-25T00:00:00-05:00",
+   "ended_at": null,
+   "time_precision": "day",
+   "reported_at": null,
+   "published_at": "2026-12-28",
+   "source_updated_at": "2026-12-28",
+   "fetched_at": "2027-01-01T20:52:39Z",
+   "material": null,
+   "volume_gal": null,
+   "volume_text": null,
+   "estimate_flag": "unknown",
+   "authority": "Rhode Island Department of Environmental Management (DEM), Office of Water Resources shellfish program",
+   "advice_text": "Shellfish harvest closure (Rhode Island DEM's emergency closure notice, for excess rain): Upper Bay area 1B. DEM's notice gave the closing as sunrise on 12/25/2026 and now gives the reopening as sunrise on 1/4/2027 (DEM's schedule, not a confirmed reopening). DEM's page updated 2026-12-28.",
+   "advice_window_hours": null,
+   "advice_window_basis": null,
+   "source_url": "https://dem.ri.gov/shellfish",
+   "raw": {
+    "area_key": "areas-1b",
+    "location": "Upper Bay area 1B",
+    "area_codes": [
+     "1B"
+    ],
+    "notice_code": "1B",
+    "listed_by": "notice",
+    "notice_heading": "EXCESS RAIN EMERGENCY SHELLFISH CLOSURES:",
+    "notice_paragraph": "The following areas are CLOSED and are scheduled to reopen at sunrise on 1/4/2027:",
+    "notice_item": "Upper Bay area 1B",
+    "notice_close_text": "SUNRISE on 12/25/2026",
+    "scheduled_reopen": {
+     "text": "sunrise on 1/4/2027",
+     "at": "2027-01-04",
+     "precision": "day",
+     "basis": "DEM's stated plan for reopening, as DEM wrote it: not a confirmed reopening, and never used as an end"
+    },
+    "scheduled_reopen_passed": false,
+    "table_updated": "2026-12-28",
+    "rain_totals_text": null,
+    "reason": "excess rain",
+    "reason_basis": "the heading of DEM's notice, which names the cause for every area it lists",
+    "start_basis": "the day DEM's emergency-closure notice gives for the area's closing, as DEM wrote it; the notice gives no clock time",
+    "time_zone": "America/New_York",
+    "_first_seen_at": "2026-12-27T16:45:31Z",
+    "_last_seen_in_source": "2027-01-01T20:52:39Z",
+    "_poll_confirmed": true,
+    "page_url": "https://dem.ri.gov/shellfish",
+    "state": "RI",
+    "notice_updates": [
+     {
+      "updated": "2026-12-25",
+      "paragraph": "The following areas will CLOSE at SUNRISE on 12/25/2026 and are scheduled to reopen at sunrise on 1/4/2027:",
+      "item": "Upper Bay area 1B",
+      "scheduled_reopen": "sunrise on 1/4/2027",
+      "seen_at": "2026-12-27T16:45:31Z"
+     },
+     {
+      "updated": "2026-12-28",
+      "paragraph": "The following areas are CLOSED and are scheduled to reopen at sunrise on 1/4/2027:",
+      "item": "Upper Bay area 1B",
+      "scheduled_reopen": "sunrise on 1/4/2027",
+      "seen_at": "2026-12-29T03:36:10Z"
+     }
+    ],
+    "_point_extent_only": true,
+    "point_basis": "a point inside the area: the representative point of DEM's own polygon for it (DEM's shellfish restriction areas as published by RIGIS, 'Shellfishing Restriction Areas (June 2026)', last edited 2026-12-23, read 2026-12-28), 0.001 degree; the marker of a part of the water, which is never coloured whole",
+    "area_polygon": {
+     "layer": "https://services1.arcgis.com/HAt3zp2GOzn12Lxk/arcgis/rest/services/Shellfish_Harvest_Restrictions/FeatureServer/0",
+     "objectids": [
+      88
+     ],
+     "sfcid": "GA1",
+     "layer_name": "Upper Narragansett Bay",
+     "edition": "June 2026",
+     "published_by": "RIGIS",
+     "layer_title": "Shellfishing Restriction Areas (June 2026)",
+     "layer_last_edit": "2026-12-23",
+     "read": "2026-12-28"
+    },
+    "water_basis": "growing area 1's open water outside Area A (DEM's polygon 'Upper Narragansett Bay'); 99.9 percent of it lies in the Narragansett Bay record",
+    "_held_unread": "the read was partial (1 row(s) unread): held as it was"
+   },
+   "parse_error": null,
+   "duplicate_of": null
+  },
+  {
+   "event_id": "ri-ridem-shellfish-closure-page:areas-11w:20261227T164531Z",
+   "source_id": "ri-ridem-shellfish-closure-page",
+   "source_record_id": "areas-11w:20261227T164531Z",
+   "parent_event_id": null,
+   "event_type": "shellfish_closure",
+   "status": "advisory_active",
+   "discharger_id": null,
+   "discharger_name": null,
+   "npdes_permit": null,
+   "outfall_id": null,
+   "outfall_name": null,
+   "waterbody_text": "Salt Pond area GA11W (Winnapaug Pond)",
+   "water_slugs": [
+    "winnapaug-pond-ri"
+   ],
+   "water_match": "geometry",
+   "lat": 41.331,
+   "lon": -71.789,
+   "coord_source": "area_point",
+   "coord_precision_m": null,
+   "started_at": "2026-12-25T00:00:00-05:00",
+   "ended_at": null,
+   "time_precision": "day",
+   "reported_at": null,
+   "published_at": "2026-12-28",
+   "source_updated_at": "2026-12-28",
+   "fetched_at": "2027-01-01T20:52:39Z",
+   "material": null,
+   "volume_gal": null,
+   "volume_text": null,
+   "estimate_flag": "unknown",
+   "authority": "Rhode Island Department of Environmental Management (DEM), Office of Water Resources shellfish program",
+   "advice_text": "Shellfish harvest closure (Rhode Island DEM's emergency closure notice, for excess rain): Salt Pond area GA11W (Winnapaug Pond). DEM's notice gave the closing as sunrise on 12/25/2026 and now gives the reopening as sunrise on 1/1/2027 (DEM's schedule, not a confirmed reopening). DEM's page updated 2026-12-28.",
+   "advice_window_hours": null,
+   "advice_window_basis": null,
+   "source_url": "https://dem.ri.gov/shellfish",
+   "raw": {
+    "area_key": "areas-11w",
+    "location": "Salt Pond area GA11W (Winnapaug Pond)",
+    "area_codes": [
+     "11W"
+    ],
+    "notice_code": "GA11W",
+    "listed_by": "notice",
+    "notice_heading": "EXCESS RAIN EMERGENCY SHELLFISH CLOSURES:",
+    "notice_paragraph": "The following areas are CLOSED and are scheduled to reopen at sunrise on 1/1/2027:",
+    "notice_item": "Salt Pond areas GA10PJ (Pt. Judith Pond), GA10PP (Potter Pond), GA11NG (Ninigret Pond), GA11Q (Quonochontaug Pond), GA11W (Winnapaug Pond)",
+    "notice_close_text": "SUNRISE on 12/25/2026",
+    "scheduled_reopen": {
+     "text": "sunrise on 1/1/2027",
+     "at": "2027-01-01",
+     "precision": "day",
+     "basis": "DEM's stated plan for reopening, as DEM wrote it: not a confirmed reopening, and never used as an end"
+    },
+    "scheduled_reopen_passed": false,
+    "table_updated": "2026-12-28",
+    "rain_totals_text": null,
+    "reason": "excess rain",
+    "reason_basis": "the heading of DEM's notice, which names the cause for every area it lists",
+    "start_basis": "the day DEM's emergency-closure notice gives for the area's closing, as DEM wrote it; the notice gives no clock time",
+    "time_zone": "America/New_York",
+    "_first_seen_at": "2026-12-27T16:45:31Z",
+    "_last_seen_in_source": "2027-01-01T20:52:39Z",
+    "_poll_confirmed": true,
+    "page_url": "https://dem.ri.gov/shellfish",
+    "state": "RI",
+    "notice_updates": [
+     {
+      "updated": "2026-12-25",
+      "paragraph": "The following areas will CLOSE at SUNRISE on 12/25/2026 and are scheduled to reopen at sunrise on 1/1/2027:",
+      "item": "Salt Pond areas GA10PJ (Pt. Judith Pond), GA10PP (Potter Pond), GA11NG (Ninigret Pond), GA11Q (Quonochontaug Pond), GA11W (Winnapaug Pond)",
+      "scheduled_reopen": "sunrise on 1/1/2027",
+      "seen_at": "2026-12-27T16:45:31Z"
+     },
+     {
+      "updated": "2026-12-28",
+      "paragraph": "The following areas are CLOSED and are scheduled to reopen at sunrise on 1/1/2027:",
+      "item": "Salt Pond areas GA10PJ (Pt. Judith Pond), GA10PP (Potter Pond), GA11NG (Ninigret Pond), GA11Q (Quonochontaug Pond), GA11W (Winnapaug Pond)",
+      "scheduled_reopen": "sunrise on 1/1/2027",
+      "seen_at": "2026-12-29T03:36:10Z"
+     }
+    ],
+    "_point_extent_only": true,
+    "point_basis": "a point inside the area: the representative point of DEM's own polygon for it (DEM's shellfish restriction areas as published by RIGIS, 'Shellfishing Restriction Areas (June 2026)', last edited 2026-12-23, read 2026-12-28), 0.001 degree; the marker of a part of the water, which is never coloured whole",
+    "area_polygon": {
+     "layer": "https://services1.arcgis.com/HAt3zp2GOzn12Lxk/arcgis/rest/services/Shellfish_Harvest_Restrictions/FeatureServer/0",
+     "objectids": [
+      9
+     ],
+     "sfcid": "GA11QW",
+     "layer_name": "Winnapaug Pond",
+     "edition": "June 2026",
+     "published_by": "RIGIS",
+     "layer_title": "Shellfishing Restriction Areas (June 2026)",
+     "layer_last_edit": "2026-12-23",
+     "read": "2026-12-28"
+    },
+    "water_basis": "DEM names Winnapaug Pond; 98.6 percent of the area lies in its record",
+    "_held_unread": "the read was partial (1 row(s) unread): held as it was"
+   },
+   "parse_error": null,
+   "duplicate_of": null
+  },
+  {
+   "event_id": "ri-ridem-shellfish-closure-page:areas-11q:20261227T164531Z",
+   "source_id": "ri-ridem-shellfish-closure-page",
+   "source_record_id": "areas-11q:20261227T164531Z",
+   "parent_event_id": null,
+   "event_type": "shellfish_closure",
+   "status": "advisory_active",
+   "discharger_id": null,
+   "discharger_name": null,
+   "npdes_permit": null,
+   "outfall_id": null,
+   "outfall_name": null,
+   "waterbody_text": "Salt Pond area GA11Q (Quonochontaug Pond)",
+   "water_slugs": [
+    "quonochontaug-pond-ri"
+   ],
+   "water_match": "geometry",
+   "lat": 41.34,
+   "lon": -71.726,
+   "coord_source": "area_point",
+   "coord_precision_m": null,
+   "started_at": "2026-12-25T00:00:00-05:00",
+   "ended_at": null,
+   "time_precision": "day",
+   "reported_at": null,
+   "published_at": "2026-12-28",
+   "source_updated_at": "2026-12-28",
+   "fetched_at": "2027-01-01T20:52:39Z",
+   "material": null,
+   "volume_gal": null,
+   "volume_text": null,
+   "estimate_flag": "unknown",
+   "authority": "Rhode Island Department of Environmental Management (DEM), Office of Water Resources shellfish program",
+   "advice_text": "Shellfish harvest closure (Rhode Island DEM's emergency closure notice, for excess rain): Salt Pond area GA11Q (Quonochontaug Pond). DEM's notice gave the closing as sunrise on 12/25/2026 and now gives the reopening as sunrise on 1/1/2027 (DEM's schedule, not a confirmed reopening). DEM's page updated 2026-12-28.",
+   "advice_window_hours": null,
+   "advice_window_basis": null,
+   "source_url": "https://dem.ri.gov/shellfish",
+   "raw": {
+    "area_key": "areas-11q",
+    "location": "Salt Pond area GA11Q (Quonochontaug Pond)",
+    "area_codes": [
+     "11Q"
+    ],
+    "notice_code": "GA11Q",
+    "listed_by": "notice",
+    "notice_heading": "EXCESS RAIN EMERGENCY SHELLFISH CLOSURES:",
+    "notice_paragraph": "The following areas are CLOSED and are scheduled to reopen at sunrise on 1/1/2027:",
+    "notice_item": "Salt Pond areas GA10PJ (Pt. Judith Pond), GA10PP (Potter Pond), GA11NG (Ninigret Pond), GA11Q (Quonochontaug Pond), GA11W (Winnapaug Pond)",
+    "notice_close_text": "SUNRISE on 12/25/2026",
+    "scheduled_reopen": {
+     "text": "sunrise on 1/1/2027",
+     "at": "2027-01-01",
+     "precision": "day",
+     "basis": "DEM's stated plan for reopening, as DEM wrote it: not a confirmed reopening, and never used as an end"
+    },
+    "scheduled_reopen_passed": false,
+    "table_updated": "2026-12-28",
+    "rain_totals_text": null,
+    "reason": "excess rain",
+    "reason_basis": "the heading of DEM's notice, which names the cause for every area it lists",
+    "start_basis": "the day DEM's emergency-closure notice gives for the area's closing, as DEM wrote it; the notice gives no clock time",
+    "time_zone": "America/New_York",
+    "_first_seen_at": "2026-12-27T16:45:31Z",
+    "_last_seen_in_source": "2027-01-01T20:52:39Z",
+    "_poll_confirmed": true,
+    "page_url": "https://dem.ri.gov/shellfish",
+    "state": "RI",
+    "notice_updates": [
+     {
+      "updated": "2026-12-25",
+      "paragraph": "The following areas will CLOSE at SUNRISE on 12/25/2026 and are scheduled to reopen at sunrise on 1/1/2027:",
+      "item": "Salt Pond areas GA10PJ (Pt. Judith Pond), GA10PP (Potter Pond), GA11NG (Ninigret Pond), GA11Q (Quonochontaug Pond), GA11W (Winnapaug Pond)",
+      "scheduled_reopen": "sunrise on 1/1/2027",
+      "seen_at": "2026-12-27T16:45:31Z"
+     },
+     {
+      "updated": "2026-12-28",
+      "paragraph": "The following areas are CLOSED and are scheduled to reopen at sunrise on 1/1/2027:",
+      "item": "Salt Pond areas GA10PJ (Pt. Judith Pond), GA10PP (Potter Pond), GA11NG (Ninigret Pond), GA11Q (Quonochontaug Pond), GA11W (Winnapaug Pond)",
+      "scheduled_reopen": "sunrise on 1/1/2027",
+      "seen_at": "2026-12-29T03:36:10Z"
+     }
+    ],
+    "_point_extent_only": true,
+    "point_basis": "a point inside the area: the representative point of DEM's own polygon for it (DEM's shellfish restriction areas as published by RIGIS, 'Shellfishing Restriction Areas (June 2026)', last edited 2026-12-23, read 2026-12-28), 0.001 degree; the marker of a part of the water, which is never coloured whole",
+    "area_polygon": {
+     "layer": "https://services1.arcgis.com/HAt3zp2GOzn12Lxk/arcgis/rest/services/Shellfish_Harvest_Restrictions/FeatureServer/0",
+     "objectids": [
+      10
+     ],
+     "sfcid": "GA11QW",
+     "layer_name": "Quonochontaug Pond",
+     "edition": "June 2026",
+     "published_by": "RIGIS",
+     "layer_title": "Shellfishing Restriction Areas (June 2026)",
+     "layer_last_edit": "2026-12-23",
+     "read": "2026-12-28"
+    },
+    "water_basis": "DEM names Quonochontaug Pond; 98.9 percent of the area lies in its record",
+    "_held_unread": "the read was partial (1 row(s) unread): held as it was"
+   },
+   "parse_error": null,
+   "duplicate_of": null
+  },
+  {
+   "event_id": "ri-ridem-shellfish-closure-page:areas-11ng:20261227T164531Z",
+   "source_id": "ri-ridem-shellfish-closure-page",
+   "source_record_id": "areas-11ng:20261227T164531Z",
+   "parent_event_id": null,
+   "event_type": "shellfish_closure",
+   "status": "advisory_active",
+   "discharger_id": null,
+   "discharger_name": null,
+   "npdes_permit": null,
+   "outfall_id": null,
+   "outfall_name": null,
+   "waterbody_text": "Salt Pond area GA11NG (Ninigret Pond)",
+   "water_slugs": [
+    "ninigret-pond-ri"
+   ],
+   "water_match": "geometry",
+   "lat": 41.362,
+   "lon": -71.652,
+   "coord_source": "area_point",
+   "coord_precision_m": null,
+   "started_at": "2026-12-25T00:00:00-05:00",
+   "ended_at": null,
+   "time_precision": "day",
+   "reported_at": null,
+   "published_at": "2026-12-28",
+   "source_updated_at": "2026-12-28",
+   "fetched_at": "2027-01-01T20:52:39Z",
+   "material": null,
+   "volume_gal": null,
+   "volume_text": null,
+   "estimate_flag": "unknown",
+   "authority": "Rhode Island Department of Environmental Management (DEM), Office of Water Resources shellfish program",
+   "advice_text": "Shellfish harvest closure (Rhode Island DEM's emergency closure notice, for excess rain): Salt Pond area GA11NG (Ninigret Pond). DEM's notice gave the closing as sunrise on 12/25/2026 and now gives the reopening as sunrise on 1/1/2027 (DEM's schedule, not a confirmed reopening). DEM's page updated 2026-12-28.",
+   "advice_window_hours": null,
+   "advice_window_basis": null,
+   "source_url": "https://dem.ri.gov/shellfish",
+   "raw": {
+    "area_key": "areas-11ng",
+    "location": "Salt Pond area GA11NG (Ninigret Pond)",
+    "area_codes": [
+     "11NG"
+    ],
+    "notice_code": "GA11NG",
+    "listed_by": "notice",
+    "notice_heading": "EXCESS RAIN EMERGENCY SHELLFISH CLOSURES:",
+    "notice_paragraph": "The following areas are CLOSED and are scheduled to reopen at sunrise on 1/1/2027:",
+    "notice_item": "Salt Pond areas GA10PJ (Pt. Judith Pond), GA10PP (Potter Pond), GA11NG (Ninigret Pond), GA11Q (Quonochontaug Pond), GA11W (Winnapaug Pond)",
+    "notice_close_text": "SUNRISE on 12/25/2026",
+    "scheduled_reopen": {
+     "text": "sunrise on 1/1/2027",
+     "at": "2027-01-01",
+     "precision": "day",
+     "basis": "DEM's stated plan for reopening, as DEM wrote it: not a confirmed reopening, and never used as an end"
+    },
+    "scheduled_reopen_passed": false,
+    "table_updated": "2026-12-28",
+    "rain_totals_text": null,
+    "reason": "excess rain",
+    "reason_basis": "the heading of DEM's notice, which names the cause for every area it lists",
+    "start_basis": "the day DEM's emergency-closure notice gives for the area's closing, as DEM wrote it; the notice gives no clock time",
+    "time_zone": "America/New_York",
+    "_first_seen_at": "2026-12-27T16:45:31Z",
+    "_last_seen_in_source": "2027-01-01T20:52:39Z",
+    "_poll_confirmed": true,
+    "page_url": "https://dem.ri.gov/shellfish",
+    "state": "RI",
+    "notice_updates": [
+     {
+      "updated": "2026-12-25",
+      "paragraph": "The following areas will CLOSE at SUNRISE on 12/25/2026 and are scheduled to reopen at sunrise on 1/1/2027:",
+      "item": "Salt Pond areas GA10PJ (Pt. Judith Pond), GA10PP (Potter Pond), GA11NG (Ninigret Pond), GA11Q (Quonochontaug Pond), GA11W (Winnapaug Pond)",
+      "scheduled_reopen": "sunrise on 1/1/2027",
+      "seen_at": "2026-12-27T16:45:31Z"
+     },
+     {
+      "updated": "2026-12-28",
+      "paragraph": "The following areas are CLOSED and are scheduled to reopen at sunrise on 1/1/2027:",
+      "item": "Salt Pond areas GA10PJ (Pt. Judith Pond), GA10PP (Potter Pond), GA11NG (Ninigret Pond), GA11Q (Quonochontaug Pond), GA11W (Winnapaug Pond)",
+      "scheduled_reopen": "sunrise on 1/1/2027",
+      "seen_at": "2026-12-29T03:36:10Z"
+     }
+    ],
+    "_point_extent_only": true,
+    "point_basis": "a point inside the area: the representative point of DEM's own polygon for it (DEM's shellfish restriction areas as published by RIGIS, 'Shellfishing Restriction Areas (June 2026)', last edited 2026-12-23, read 2026-12-28), 0.001 degree; the marker of a part of the water, which is never coloured whole",
+    "area_polygon": {
+     "layer": "https://services1.arcgis.com/HAt3zp2GOzn12Lxk/arcgis/rest/services/Shellfish_Harvest_Restrictions/FeatureServer/0",
+     "objectids": [
+      96
+     ],
+     "sfcid": "GA11NG",
+     "layer_name": "Ninigret and Greenhill Ponds",
+     "edition": "June 2026",
+     "published_by": "RIGIS",
+     "layer_title": "Shellfishing Restriction Areas (June 2026)",
+     "layer_last_edit": "2026-12-23",
+     "read": "2026-12-28"
+    },
+    "water_basis": "DEM names Ninigret and Greenhill Ponds; Green Hill Pond has no record here, and 93.1 percent of the area lies in the Ninigret Pond record",
+    "_held_unread": "the read was partial (1 row(s) unread): held as it was"
+   },
+   "parse_error": null,
+   "duplicate_of": null
+  },
+  {
+   "event_id": "ri-ridem-shellfish-closure-page:areas-10pp:20261227T164531Z",
+   "source_id": "ri-ridem-shellfish-closure-page",
+   "source_record_id": "areas-10pp:20261227T164531Z",
+   "parent_event_id": null,
+   "event_type": "shellfish_closure",
+   "status": "advisory_active",
+   "discharger_id": null,
+   "discharger_name": null,
+   "npdes_permit": null,
+   "outfall_id": null,
+   "outfall_name": null,
+   "waterbody_text": "Salt Pond area GA10PP (Potter Pond)",
+   "water_slugs": [
+    "potter-pond-ri"
+   ],
+   "water_match": "geometry",
+   "lat": 41.387,
+   "lon": -71.53,
+   "coord_source": "area_point",
+   "coord_precision_m": null,
+   "started_at": "2026-12-25T00:00:00-05:00",
+   "ended_at": null,
+   "time_precision": "day",
+   "reported_at": null,
+   "published_at": "2026-12-28",
+   "source_updated_at": "2026-12-28",
+   "fetched_at": "2027-01-01T20:52:39Z",
+   "material": null,
+   "volume_gal": null,
+   "volume_text": null,
+   "estimate_flag": "unknown",
+   "authority": "Rhode Island Department of Environmental Management (DEM), Office of Water Resources shellfish program",
+   "advice_text": "Shellfish harvest closure (Rhode Island DEM's emergency closure notice, for excess rain): Salt Pond area GA10PP (Potter Pond). DEM's notice gave the closing as sunrise on 12/25/2026 and now gives the reopening as sunrise on 1/1/2027 (DEM's schedule, not a confirmed reopening). DEM's page updated 2026-12-28.",
+   "advice_window_hours": null,
+   "advice_window_basis": null,
+   "source_url": "https://dem.ri.gov/shellfish",
+   "raw": {
+    "area_key": "areas-10pp",
+    "location": "Salt Pond area GA10PP (Potter Pond)",
+    "area_codes": [
+     "10PP"
+    ],
+    "notice_code": "GA10PP",
+    "listed_by": "notice",
+    "notice_heading": "EXCESS RAIN EMERGENCY SHELLFISH CLOSURES:",
+    "notice_paragraph": "The following areas are CLOSED and are scheduled to reopen at sunrise on 1/1/2027:",
+    "notice_item": "Salt Pond areas GA10PJ (Pt. Judith Pond), GA10PP (Potter Pond), GA11NG (Ninigret Pond), GA11Q (Quonochontaug Pond), GA11W (Winnapaug Pond)",
+    "notice_close_text": "SUNRISE on 12/25/2026",
+    "scheduled_reopen": {
+     "text": "sunrise on 1/1/2027",
+     "at": "2027-01-01",
+     "precision": "day",
+     "basis": "DEM's stated plan for reopening, as DEM wrote it: not a confirmed reopening, and never used as an end"
+    },
+    "scheduled_reopen_passed": false,
+    "table_updated": "2026-12-28",
+    "rain_totals_text": null,
+    "reason": "excess rain",
+    "reason_basis": "the heading of DEM's notice, which names the cause for every area it lists",
+    "start_basis": "the day DEM's emergency-closure notice gives for the area's closing, as DEM wrote it; the notice gives no clock time",
+    "time_zone": "America/New_York",
+    "_first_seen_at": "2026-12-27T16:45:31Z",
+    "_last_seen_in_source": "2027-01-01T20:52:39Z",
+    "_poll_confirmed": true,
+    "page_url": "https://dem.ri.gov/shellfish",
+    "state": "RI",
+    "notice_updates": [
+     {
+      "updated": "2026-12-25",
+      "paragraph": "The following areas will CLOSE at SUNRISE on 12/25/2026 and are scheduled to reopen at sunrise on 1/1/2027:",
+      "item": "Salt Pond areas GA10PJ (Pt. Judith Pond), GA10PP (Potter Pond), GA11NG (Ninigret Pond), GA11Q (Quonochontaug Pond), GA11W (Winnapaug Pond)",
+      "scheduled_reopen": "sunrise on 1/1/2027",
+      "seen_at": "2026-12-27T16:45:31Z"
+     },
+     {
+      "updated": "2026-12-28",
+      "paragraph": "The following areas are CLOSED and are scheduled to reopen at sunrise on 1/1/2027:",
+      "item": "Salt Pond areas GA10PJ (Pt. Judith Pond), GA10PP (Potter Pond), GA11NG (Ninigret Pond), GA11Q (Quonochontaug Pond), GA11W (Winnapaug Pond)",
+      "scheduled_reopen": "sunrise on 1/1/2027",
+      "seen_at": "2026-12-29T03:36:10Z"
+     }
+    ],
+    "_point_extent_only": true,
+    "point_basis": "a point inside the area: the representative point of DEM's own polygon for it (DEM's shellfish restriction areas as published by RIGIS, 'Shellfishing Restriction Areas (June 2026)', last edited 2026-12-23, read 2026-12-28), 0.001 degree; the marker of a part of the water, which is never coloured whole",
+    "area_polygon": {
+     "layer": "https://services1.arcgis.com/HAt3zp2GOzn12Lxk/arcgis/rest/services/Shellfish_Harvest_Restrictions/FeatureServer/0",
+     "objectids": [
+      29
+     ],
+     "sfcid": "GA10",
+     "layer_name": "Potter Pond",
+     "edition": "June 2026",
+     "published_by": "RIGIS",
+     "layer_title": "Shellfishing Restriction Areas (June 2026)",
+     "layer_last_edit": "2026-12-23",
+     "read": "2026-12-28"
+    },
+    "water_basis": "DEM names Potter Pond; 98.1 percent of the area lies in its record",
+    "area_note": "DEM's open-water polygon 'Succotash Pond' in growing area 10 (46.6 acres), between Potter Pond and Point Judith Pond, is not drawn: DEM's notice names the two ponds, and DEM's growing-area text does not place Succotash Pond in either",
+    "_held_unread": "the read was partial (1 row(s) unread): held as it was"
+   },
+   "parse_error": null,
+   "duplicate_of": null
+  },
+  {
+   "event_id": "ri-ridem-shellfish-closure-page:areas-10pj:20261228T032740Z",
+   "source_id": "ri-ridem-shellfish-closure-page",
+   "source_record_id": "areas-10pj:20261228T032740Z",
+   "parent_event_id": null,
+   "event_type": "shellfish_closure",
+   "status": "advisory_active",
+   "discharger_id": null,
+   "discharger_name": null,
+   "npdes_permit": null,
+   "outfall_id": null,
+   "outfall_name": null,
+   "waterbody_text": "Salt Pond area GA10PJ (Pt. Judith Pond)",
+   "water_slugs": [
+    "point-judith-pond-ri"
+   ],
+   "water_match": "geometry",
+   "lat": 41.394,
+   "lon": -71.508,
+   "coord_source": "area_point",
+   "coord_precision_m": null,
+   "started_at": "2026-12-25T00:00:00-05:00",
+   "ended_at": null,
+   "time_precision": "day",
+   "reported_at": null,
+   "published_at": "2026-12-28",
+   "source_updated_at": "2026-12-28",
+   "fetched_at": "2027-01-01T20:52:39Z",
+   "material": null,
+   "volume_gal": null,
+   "volume_text": null,
+   "estimate_flag": "unknown",
+   "authority": "Rhode Island Department of Environmental Management (DEM), Office of Water Resources shellfish program",
+   "advice_text": "Shellfish harvest closure (Rhode Island DEM's emergency closure notice, for excess rain): Salt Pond area GA10PJ (Pt. Judith Pond). DEM's notice gave the closing as sunrise on 12/25/2026 and now gives the reopening as sunrise on 1/1/2027 (DEM's schedule, not a confirmed reopening). DEM's page updated 2026-12-28.",
+   "advice_window_hours": null,
+   "advice_window_basis": null,
+   "source_url": "https://dem.ri.gov/shellfish",
+   "raw": {
+    "area_key": "areas-10pj",
+    "location": "Salt Pond area GA10PJ (Pt. Judith Pond)",
+    "area_codes": [
+     "10PJ"
+    ],
+    "notice_code": "GA10PJ",
+    "listed_by": "notice",
+    "notice_heading": "EXCESS RAIN EMERGENCY SHELLFISH CLOSURES:",
+    "notice_paragraph": "The following areas are CLOSED and are scheduled to reopen at sunrise on 1/1/2027:",
+    "notice_item": "Salt Pond areas GA10PJ (Pt. Judith Pond), GA10PP (Potter Pond), GA11NG (Ninigret Pond), GA11Q (Quonochontaug Pond), GA11W (Winnapaug Pond)",
+    "notice_close_text": "SUNRISE on 12/25/2026",
+    "scheduled_reopen": {
+     "text": "sunrise on 1/1/2027",
+     "at": "2027-01-01",
+     "precision": "day",
+     "basis": "DEM's stated plan for reopening, as DEM wrote it: not a confirmed reopening, and never used as an end"
+    },
+    "scheduled_reopen_passed": false,
+    "table_updated": "2026-12-28",
+    "rain_totals_text": null,
+    "reason": "excess rain",
+    "reason_basis": "the heading of DEM's notice, which names the cause for every area it lists",
+    "start_basis": "the day DEM's emergency-closure notice gives for the area's closing, as DEM wrote it; the notice gives no clock time",
+    "time_zone": "America/New_York",
+    "_first_seen_at": "2026-12-28T03:27:40Z",
+    "_last_seen_in_source": "2027-01-01T20:52:39Z",
+    "_poll_confirmed": true,
+    "page_url": "https://dem.ri.gov/shellfish",
+    "state": "RI",
+    "notice_updates": [
+     {
+      "updated": "2026-12-25",
+      "paragraph": "The following areas will CLOSE at SUNRISE on 12/25/2026 and are scheduled to reopen at sunrise on 1/1/2027:",
+      "item": "Salt Pond areas GA10PJ (Pt. Judith Pond), GA10PP (Potter Pond), GA11NG (Ninigret Pond), GA11Q (Quonochontaug Pond), GA11W (Winnapaug Pond)",
+      "scheduled_reopen": "sunrise on 1/1/2027",
+      "seen_at": "2026-12-28T03:27:40Z"
+     },
+     {
+      "updated": "2026-12-28",
+      "paragraph": "The following areas are CLOSED and are scheduled to reopen at sunrise on 1/1/2027:",
+      "item": "Salt Pond areas GA10PJ (Pt. Judith Pond), GA10PP (Potter Pond), GA11NG (Ninigret Pond), GA11Q (Quonochontaug Pond), GA11W (Winnapaug Pond)",
+      "scheduled_reopen": "sunrise on 1/1/2027",
+      "seen_at": "2026-12-29T03:36:10Z"
+     }
+    ],
+    "_point_extent_only": true,
+    "point_basis": "a point inside the area: the representative point of DEM's own polygon for it (DEM's shellfish restriction areas as published by RIGIS, 'Shellfishing Restriction Areas (June 2026)', last edited 2026-12-23, read 2026-12-28), 0.001 degree; the marker of a part of the water, which is never coloured whole",
+    "area_polygon": {
+     "layer": "https://services1.arcgis.com/HAt3zp2GOzn12Lxk/arcgis/rest/services/Shellfish_Harvest_Restrictions/FeatureServer/0",
+     "objectids": [
+      31
+     ],
+     "sfcid": "GA10",
+     "layer_name": "Point Judith Pond",
+     "edition": "June 2026",
+     "published_by": "RIGIS",
+     "layer_title": "Shellfishing Restriction Areas (June 2026)",
+     "layer_last_edit": "2026-12-23",
+     "read": "2026-12-28"
+    },
+    "water_basis": "DEM names Point Judith Pond; 97.3 percent of the area lies in its record",
+    "area_note": "DEM's open-water polygon 'Succotash Pond' in growing area 10 (46.6 acres), between Potter Pond and Point Judith Pond, is not drawn: DEM's notice names the two ponds, and DEM's growing-area text does not place Succotash Pond in either",
+    "_held_unread": "the read was partial (1 row(s) unread): held as it was"
+   },
+   "parse_error": null,
+   "duplicate_of": null
+  },
+  {
+   "event_id": "ri-ridem-shellfish-closure-page:areas-8a-8c:20261208T195504Z",
+   "source_id": "ri-ridem-shellfish-closure-page",
+   "source_record_id": "areas-8a-8c:20261208T195504Z",
+   "parent_event_id": null,
+   "event_type": "shellfish_closure",
+   "status": "advisory_active",
+   "discharger_id": null,
+   "discharger_name": null,
+   "npdes_permit": null,
+   "outfall_id": null,
+   "outfall_name": null,
+   "waterbody_text": "Greenwich Bay Area (Areas 8A, 8C)",
+   "water_slugs": [
+    "narragansett-bay-ri"
+   ],
+   "water_match": "geometry",
+   "lat": 41.676,
+   "lon": -71.418,
+   "coord_source": "area_point",
+   "coord_precision_m": null,
+   "started_at": "2026-12-08T19:55:04Z",
+   "ended_at": null,
+   "time_precision": "poll",
+   "reported_at": null,
+   "published_at": "2027-01-01",
+   "source_updated_at": "2027-01-01",
+   "fetched_at": "2027-01-01T22:15:57Z",
+   "material": null,
+   "volume_gal": null,
+   "volume_text": null,
+   "estimate_flag": "unknown",
+   "authority": "Rhode Island Department of Environmental Management (DEM), Office of Water Resources shellfish program",
+   "advice_text": "Shellfish harvest closure (Rhode Island DEM): Greenwich Bay Area (Areas 8A, 8C), CLOSED. Scheduled to reopen: SUNRISE 1/5 (DEM's schedule, not a confirmed reopening). DEM's table updated 2027-01-01.",
+   "advice_window_hours": null,
+   "advice_window_basis": null,
+   "source_url": "https://dem.ri.gov/shellfish",
+   "raw": {
+    "area_key": "areas-8a-8c",
+    "location": "Greenwich Bay Area (Areas 8A, 8C)",
+    "area_codes": [
+     "8A",
+     "8C"
+    ],
+    "footnote_mark": true,
+    "status_text": "CLOSED",
+    "scheduled_reopen": {
+     "text": "SUNRISE 1/5",
+     "basis": "DEM's stated plan for reopening, as DEM wrote it: not a confirmed reopening, and never used as an end"
+    },
+    "scheduled_reopen_passed": null,
+    "table_updated": "2027-01-01",
+    "table_updates": [
+     {
+      "updated": "2026-12-07",
+      "scheduled_reopen": "NOON 12/14",
+      "seen_at": "2026-12-08T19:55:04Z"
+     },
+     {
+      "updated": "2026-12-15",
+      "scheduled_reopen": "Noon 12/22",
+      "seen_at": "2026-12-15T15:30:31Z"
+     },
+     {
+      "updated": "2026-12-25",
+      "scheduled_reopen": "SUNRISE 1/1",
+      "seen_at": "2026-12-26T15:06:51Z"
+     },
+     {
+      "updated": "2026-12-28",
+      "scheduled_reopen": "SUNRISE 1/5",
+      "seen_at": "2026-12-28T19:59:51Z"
+     },
+     {
+      "updated": "2027-01-01",
+      "scheduled_reopen": "SUNRISE 1/5",
+      "seen_at": "2027-01-01T22:15:57Z"
+     }
+    ],
+    "rain_totals_text": "Closure rain totals: TF Green Airport = 1.31.\", Taunton = 1.31\", Westerly = 1.60\"",
+    "reason": null,
+    "reason_basis": "DEM's table gives no cause per area; its heading lists conditional-area (rain) closures and emergency closures (harmful algal blooms, sewage releases) together",
+    "start_basis": "this site's first read of DEM's table that listed the closure: DEM's table gives no closure date, and its 'Updated' date is the table's publication, not the closure's start",
+    "time_zone": "America/New_York",
+    "_first_seen_at": "2026-12-08T19:55:04Z",
+    "_last_seen_in_source": "2027-01-01T22:15:57Z",
+    "_poll_confirmed": true,
+    "page_url": "https://dem.ri.gov/shellfish",
+    "state": "RI",
+    "_point_extent_only": true,
+    "point_basis": "a point inside the area: the representative point of DEM's own polygon for it (Shellfish Harvest Restrictions layer, June 2026), 0.001 degree; the marker of a part of the water, which is never coloured whole",
+    "area_polygon": {
+     "layer": "https://risegis.ri.gov/hosting/rest/services/RIDEM/Shellfish_Harvest_Restrictions_FS/FeatureServer/0",
+     "objectids": [
+      94
+     ],
+     "sfcid": "GA8-5",
+     "layer_name": "Greenwich Bay",
+     "edition": "June 2026"
+    },
+    "water_basis": "Greenwich Bay has no record here; 99.4 percent of the area lies in the Narragansett Bay record"
+   },
+   "parse_error": null,
+   "duplicate_of": null
+  },
+  {
+   "event_id": "ri-ridem-shellfish-closure-page:areas-5:20261208T195504Z",
+   "source_id": "ri-ridem-shellfish-closure-page",
+   "source_record_id": "areas-5:20261208T195504Z",
+   "parent_event_id": null,
+   "event_type": "shellfish_closure",
+   "status": "advisory_active",
+   "discharger_id": null,
+   "discharger_name": null,
+   "npdes_permit": null,
+   "outfall_id": null,
+   "outfall_name": null,
+   "waterbody_text": "Kickemuit River (Area 5)",
+   "water_slugs": [
+    "mount-hope-bay-ri"
+   ],
+   "water_match": "geometry",
+   "lat": 41.708,
+   "lon": -71.247,
+   "coord_source": "area_point",
+   "coord_precision_m": null,
+   "started_at": "2026-12-08T19:55:04Z",
+   "ended_at": null,
+   "time_precision": "poll",
+   "reported_at": null,
+   "published_at": "2027-01-01",
+   "source_updated_at": "2027-01-01",
+   "fetched_at": "2027-01-01T22:15:57Z",
+   "material": null,
+   "volume_gal": null,
+   "volume_text": null,
+   "estimate_flag": "unknown",
+   "authority": "Rhode Island Department of Environmental Management (DEM), Office of Water Resources shellfish program",
+   "advice_text": "Shellfish harvest closure (Rhode Island DEM): Kickemuit River (Area 5), CLOSED. Scheduled to reopen: SUNRISE 1/5 (DEM's schedule, not a confirmed reopening). DEM's table updated 2027-01-01.",
+   "advice_window_hours": null,
+   "advice_window_basis": null,
+   "source_url": "https://dem.ri.gov/shellfish",
+   "raw": {
+    "area_key": "areas-5",
+    "location": "Kickemuit River (Area 5)",
+    "area_codes": [
+     "5"
+    ],
+    "footnote_mark": false,
+    "status_text": "CLOSED",
+    "scheduled_reopen": {
+     "text": "SUNRISE 1/5",
+     "basis": "DEM's stated plan for reopening, as DEM wrote it: not a confirmed reopening, and never used as an end"
+    },
+    "scheduled_reopen_passed": null,
+    "table_updated": "2027-01-01",
+    "table_updates": [
+     {
+      "updated": "2026-12-07",
+      "scheduled_reopen": "NOON 12/14",
+      "seen_at": "2026-12-08T19:55:04Z"
+     },
+     {
+      "updated": "2026-12-15",
+      "scheduled_reopen": "Noon 12/22",
+      "seen_at": "2026-12-15T15:30:31Z"
+     },
+     {
+      "updated": "2026-12-25",
+      "scheduled_reopen": "SUNRISE 1/1",
+      "seen_at": "2026-12-26T15:06:51Z"
+     },
+     {
+      "updated": "2026-12-28",
+      "scheduled_reopen": "SUNRISE 1/5",
+      "seen_at": "2026-12-28T19:59:51Z"
+     },
+     {
+      "updated": "2027-01-01",
+      "scheduled_reopen": "SUNRISE 1/5",
+      "seen_at": "2027-01-01T22:15:57Z"
+     }
+    ],
+    "rain_totals_text": "Closure rain totals: TF Green Airport = 1.31.\", Taunton = 1.31\", Westerly = 1.60\"",
+    "reason": null,
+    "reason_basis": "DEM's table gives no cause per area; its heading lists conditional-area (rain) closures and emergency closures (harmful algal blooms, sewage releases) together",
+    "start_basis": "this site's first read of DEM's table that listed the closure: DEM's table gives no closure date, and its 'Updated' date is the table's publication, not the closure's start",
+    "time_zone": "America/New_York",
+    "_first_seen_at": "2026-12-08T19:55:04Z",
+    "_last_seen_in_source": "2027-01-01T22:15:57Z",
+    "_poll_confirmed": true,
+    "page_url": "https://dem.ri.gov/shellfish",
+    "state": "RI",
+    "_point_extent_only": true,
+    "point_basis": "a point inside the area: the representative point of DEM's own polygon for it (Shellfish Harvest Restrictions layer, June 2026), 0.001 degree; the marker of a part of the water, which is never coloured whole",
+    "area_polygon": {
+     "layer": "https://risegis.ri.gov/hosting/rest/services/RIDEM/Shellfish_Harvest_Restrictions_FS/FeatureServer/0",
+     "objectids": [
+      70
+     ],
+     "sfcid": "GA5-4",
+     "layer_name": "Mount Hope Bay; Kickemuit River and Vicinity",
+     "edition": "June 2026"
+    },
+    "water_basis": "the Kickemuit River has no record here; 98.6 percent of the area lies in the Mount Hope Bay record"
+   },
+   "parse_error": null,
+   "duplicate_of": null
+  },
+  {
+   "event_id": "ri-ridem-shellfish-closure-page:areas-1a:20261208T195504Z",
+   "source_id": "ri-ridem-shellfish-closure-page",
+   "source_record_id": "areas-1a:20261208T195504Z",
+   "parent_event_id": null,
+   "event_type": "shellfish_closure",
+   "status": "advisory_active",
+   "discharger_id": null,
+   "discharger_name": null,
+   "npdes_permit": null,
+   "outfall_id": null,
+   "outfall_name": null,
+   "waterbody_text": "Upper Bay Conditional Area (Area 1A including Mill Gut in Colt State Park)",
+   "water_slugs": [
+    "narragansett-bay-ri"
+   ],
+   "water_match": "geometry",
+   "lat": 41.7,
+   "lon": -71.329,
+   "coord_source": "area_point",
+   "coord_precision_m": null,
+   "started_at": "2026-12-08T19:55:04Z",
+   "ended_at": null,
+   "time_precision": "poll",
+   "reported_at": null,
+   "published_at": "2027-01-01",
+   "source_updated_at": "2027-01-01",
+   "fetched_at": "2027-01-01T22:15:57Z",
+   "material": null,
+   "volume_gal": null,
+   "volume_text": null,
+   "estimate_flag": "unknown",
+   "authority": "Rhode Island Department of Environmental Management (DEM), Office of Water Resources shellfish program",
+   "advice_text": "Shellfish harvest closure (Rhode Island DEM): Upper Bay Conditional Area (Area 1A including Mill Gut in Colt State Park), CLOSED. Scheduled to reopen: SUNRISE 1/5 (DEM's schedule, not a confirmed reopening). DEM's table updated 2027-01-01.",
+   "advice_window_hours": null,
+   "advice_window_basis": null,
+   "source_url": "https://dem.ri.gov/shellfish",
+   "raw": {
+    "area_key": "areas-1a",
+    "location": "Upper Bay Conditional Area (Area 1A including Mill Gut in Colt State Park)",
+    "area_codes": [
+     "1A"
+    ],
+    "footnote_mark": false,
+    "status_text": "CLOSED",
+    "scheduled_reopen": {
+     "text": "SUNRISE 1/5",
+     "basis": "DEM's stated plan for reopening, as DEM wrote it: not a confirmed reopening, and never used as an end"
+    },
+    "scheduled_reopen_passed": null,
+    "table_updated": "2027-01-01",
+    "table_updates": [
+     {
+      "updated": "2026-12-07",
+      "scheduled_reopen": "NOON 12/14",
+      "seen_at": "2026-12-08T19:55:04Z"
+     },
+     {
+      "updated": "2026-12-25",
+      "scheduled_reopen": "SUNRISE 1/4",
+      "seen_at": "2026-12-26T15:06:51Z"
+     },
+     {
+      "updated": "2026-12-28",
+      "scheduled_reopen": "SUNRISE 1/5",
+      "seen_at": "2026-12-28T19:59:51Z"
+     },
+     {
+      "updated": "2027-01-01",
+      "scheduled_reopen": "SUNRISE 1/5",
+      "seen_at": "2027-01-01T22:15:57Z"
+     }
+    ],
+    "rain_totals_text": "Closure rain totals: TF Green Airport = 1.31.\", Taunton = 1.31\", Westerly = 1.60\"",
+    "reason": null,
+    "reason_basis": "DEM's table gives no cause per area; its heading lists conditional-area (rain) closures and emergency closures (harmful algal blooms, sewage releases) together",
+    "start_basis": "this site's first read of DEM's table that listed the closure: DEM's table gives no closure date, and its 'Updated' date is the table's publication, not the closure's start",
+    "time_zone": "America/New_York",
+    "_first_seen_at": "2026-12-08T19:55:04Z",
+    "_last_seen_in_source": "2027-01-01T22:15:57Z",
+    "_poll_confirmed": true,
+    "page_url": "https://dem.ri.gov/shellfish",
+    "state": "RI",
+    "_point_extent_only": true,
+    "point_basis": "a point inside the area: the representative point of DEM's own polygon for it (Shellfish Harvest Restrictions layer, June 2026), 0.001 degree; the marker of a part of the water, which is never coloured whole",
+    "area_polygon": {
+     "layer": "https://risegis.ri.gov/hosting/rest/services/RIDEM/Shellfish_Harvest_Restrictions_FS/FeatureServer/0",
+     "objectids": [
+      104
+     ],
+     "sfcid": "GA1-1",
+     "layer_name": "Upper Narragansett Bay Area \"A\"",
+     "edition": "June 2026"
+    },
+    "water_basis": "98.6 percent of the area lies in the Narragansett Bay record",
+    "_unread_gaps": [
+     {
+      "from": "2026-12-10T13:58:50Z",
+      "to": "2026-12-26T15:06:51Z",
+      "listed_again": true
+     }
+    ]
+   },
+   "parse_error": null,
+   "duplicate_of": null
+  },
+  {
+   "event_id": "ri-ridem-shellfish-closure-page:areas-17:20261208T195504Z",
+   "source_id": "ri-ridem-shellfish-closure-page",
+   "source_record_id": "areas-17:20261208T195504Z",
+   "parent_event_id": null,
+   "event_type": "shellfish_closure",
+   "status": "advisory_active",
+   "discharger_id": null,
+   "discharger_name": null,
+   "npdes_permit": null,
+   "outfall_id": null,
+   "outfall_name": null,
+   "waterbody_text": "Mount Hope Bay (Area 17)",
+   "water_slugs": [
+    "mount-hope-bay-ri"
+   ],
+   "water_match": "geometry",
+   "lat": 41.678,
+   "lon": -71.231,
+   "coord_source": "area_point",
+   "coord_precision_m": null,
+   "started_at": "2026-12-08T19:55:04Z",
+   "ended_at": null,
+   "time_precision": "poll",
+   "reported_at": null,
+   "published_at": "2027-01-01",
+   "source_updated_at": "2027-01-01",
+   "fetched_at": "2027-01-01T22:15:57Z",
+   "material": null,
+   "volume_gal": null,
+   "volume_text": null,
+   "estimate_flag": "unknown",
+   "authority": "Rhode Island Department of Environmental Management (DEM), Office of Water Resources shellfish program",
+   "advice_text": "Shellfish harvest closure (Rhode Island DEM): Mount Hope Bay (Area 17), CLOSED. Scheduled to reopen: SUNRISE 1/5 (DEM's schedule, not a confirmed reopening). DEM's table updated 2027-01-01.",
+   "advice_window_hours": null,
+   "advice_window_basis": null,
+   "source_url": "https://dem.ri.gov/shellfish",
+   "raw": {
+    "area_key": "areas-17",
+    "location": "Mount Hope Bay (Area 17)",
+    "area_codes": [
+     "17"
+    ],
+    "footnote_mark": false,
+    "status_text": "CLOSED",
+    "scheduled_reopen": {
+     "text": "SUNRISE 1/5",
+     "basis": "DEM's stated plan for reopening, as DEM wrote it: not a confirmed reopening, and never used as an end"
+    },
+    "scheduled_reopen_passed": null,
+    "table_updated": "2027-01-01",
+    "table_updates": [
+     {
+      "updated": "2026-12-07",
+      "scheduled_reopen": "NOON 12/14",
+      "seen_at": "2026-12-08T19:55:04Z"
+     },
+     {
+      "updated": "2026-12-15",
+      "scheduled_reopen": "Noon 12/22",
+      "seen_at": "2026-12-15T15:30:31Z"
+     },
+     {
+      "updated": "2026-12-25",
+      "scheduled_reopen": "SUNRISE 1/1",
+      "seen_at": "2026-12-26T15:06:51Z"
+     },
+     {
+      "updated": "2026-12-28",
+      "scheduled_reopen": "SUNRISE 1/5",
+      "seen_at": "2026-12-28T19:59:51Z"
+     },
+     {
+      "updated": "2027-01-01",
+      "scheduled_reopen": "SUNRISE 1/5",
+      "seen_at": "2027-01-01T22:15:57Z"
+     }
+    ],
+    "rain_totals_text": "Closure rain totals: TF Green Airport = 1.31.\", Taunton = 1.31\", Westerly = 1.60\"",
+    "reason": null,
+    "reason_basis": "DEM's table gives no cause per area; its heading lists conditional-area (rain) closures and emergency closures (harmful algal blooms, sewage releases) together",
+    "start_basis": "this site's first read of DEM's table that listed the closure: DEM's table gives no closure date, and its 'Updated' date is the table's publication, not the closure's start",
+    "time_zone": "America/New_York",
+    "_first_seen_at": "2026-12-08T19:55:04Z",
+    "_last_seen_in_source": "2027-01-01T22:15:57Z",
+    "_poll_confirmed": true,
+    "page_url": "https://dem.ri.gov/shellfish",
+    "state": "RI",
+    "_point_extent_only": true,
+    "point_basis": "a point inside the area: the representative point of DEM's own polygon for it (Shellfish Harvest Restrictions layer, June 2026), 0.001 degree; the marker of a part of the water, which is never coloured whole",
+    "area_polygon": {
+     "layer": "https://risegis.ri.gov/hosting/rest/services/RIDEM/Shellfish_Harvest_Restrictions_FS/FeatureServer/0",
+     "objectids": [
+      117
+     ],
+     "sfcid": "GA17-1",
+     "layer_name": "Mount Hope Bay",
+     "edition": "June 2026"
+    },
+    "water_basis": "DEM names Mount Hope Bay; 99.6 percent of the area lies in its record"
+   },
+   "parse_error": null,
+   "duplicate_of": null
+  },
+  {
+   "event_id": "ri-ridem-shellfish-closure-page:areas-16e:20261208T195504Z",
+   "source_id": "ri-ridem-shellfish-closure-page",
+   "source_record_id": "areas-16e:20261208T195504Z",
+   "parent_event_id": null,
+   "event_type": "shellfish_closure",
+   "status": "advisory_active",
+   "discharger_id": null,
+   "discharger_name": null,
+   "npdes_permit": null,
+   "outfall_id": null,
+   "outfall_name": null,
+   "waterbody_text": "Lower Providence River Conditional Area (Area 16E)",
+   "water_slugs": [
+    "providence-river-ri"
+   ],
+   "water_match": "geometry",
+   "lat": 41.731,
+   "lon": -71.365,
+   "coord_source": "area_point",
+   "coord_precision_m": null,
+   "started_at": "2026-12-08T19:55:04Z",
+   "ended_at": null,
+   "time_precision": "poll",
+   "reported_at": null,
+   "published_at": "2027-01-01",
+   "source_updated_at": "2027-01-01",
+   "fetched_at": "2027-01-01T22:15:57Z",
+   "material": null,
+   "volume_gal": null,
+   "volume_text": null,
+   "estimate_flag": "unknown",
+   "authority": "Rhode Island Department of Environmental Management (DEM), Office of Water Resources shellfish program",
+   "advice_text": "Shellfish harvest closure (Rhode Island DEM): Lower Providence River Conditional Area (Area 16E), CLOSED. Scheduled to reopen: SUNRISE 1/5 (DEM's schedule, not a confirmed reopening). DEM's table updated 2027-01-01.",
+   "advice_window_hours": null,
+   "advice_window_basis": null,
+   "source_url": "https://dem.ri.gov/shellfish",
+   "raw": {
+    "area_key": "areas-16e",
+    "location": "Lower Providence River Conditional Area (Area 16E)",
+    "area_codes": [
+     "16E"
+    ],
+    "footnote_mark": true,
+    "status_text": "CLOSED",
+    "scheduled_reopen": {
+     "text": "SUNRISE 1/5",
+     "basis": "DEM's stated plan for reopening, as DEM wrote it: not a confirmed reopening, and never used as an end"
+    },
+    "scheduled_reopen_passed": null,
+    "table_updated": "2027-01-01",
+    "table_updates": [
+     {
+      "updated": "2026-12-07",
+      "scheduled_reopen": "NOON 12/14",
+      "seen_at": "2026-12-08T19:55:04Z"
+     },
+     {
+      "updated": "2026-12-15",
+      "scheduled_reopen": "Noon 12/22",
+      "seen_at": "2026-12-15T15:30:31Z"
+     },
+     {
+      "updated": "2026-12-25",
+      "scheduled_reopen": "SUNRISE 1/4",
+      "seen_at": "2026-12-26T15:06:51Z"
+     },
+     {
+      "updated": "2026-12-28",
+      "scheduled_reopen": "SUNRISE 1/5",
+      "seen_at": "2026-12-28T19:59:51Z"
+     },
+     {
+      "updated": "2027-01-01",
+      "scheduled_reopen": "SUNRISE 1/5",
+      "seen_at": "2027-01-01T22:15:57Z"
+     }
+    ],
+    "rain_totals_text": "Closure rain totals: TF Green Airport = 1.31.\", Taunton = 1.31\", Westerly = 1.60\"",
+    "reason": null,
+    "reason_basis": "DEM's table gives no cause per area; its heading lists conditional-area (rain) closures and emergency closures (harmful algal blooms, sewage releases) together",
+    "start_basis": "this site's first read of DEM's table that listed the closure: DEM's table gives no closure date, and its 'Updated' date is the table's publication, not the closure's start",
+    "time_zone": "America/New_York",
+    "_first_seen_at": "2026-12-08T19:55:04Z",
+    "_last_seen_in_source": "2027-01-01T22:15:57Z",
+    "_poll_confirmed": true,
+    "page_url": "https://dem.ri.gov/shellfish",
+    "state": "RI",
+    "_point_extent_only": true,
+    "point_basis": "a point inside the area: the representative point of DEM's own polygon for it (Shellfish Harvest Restrictions layer, June 2026), 0.001 degree; the marker of a part of the water, which is never coloured whole",
+    "area_polygon": {
+     "layer": "https://risegis.ri.gov/hosting/rest/services/RIDEM/Shellfish_Harvest_Restrictions_FS/FeatureServer/0",
+     "objectids": [
+      113
+     ],
+     "sfcid": "GA16-1",
+     "layer_name": "Providence River",
+     "edition": "June 2026"
+    },
+    "water_basis": "DEM names the Providence River; its record's line runs 3.8 km through the area"
+   },
+   "parse_error": null,
+   "duplicate_of": null
+  },
+  {
+   "event_id": "ri-ridem-shellfish-closure-page:areas-10pj-e-10pj-n:20261130T024938Z",
+   "source_id": "ri-ridem-shellfish-closure-page",
+   "source_record_id": "areas-10pj-e-10pj-n:20261130T024938Z",
+   "parent_event_id": null,
+   "event_type": "shellfish_closure",
+   "status": "advisory_lifted",
+   "discharger_id": null,
+   "discharger_name": null,
+   "npdes_permit": null,
+   "outfall_id": null,
+   "outfall_name": null,
+   "waterbody_text": "Pt Judith Pond Conditional Areas (Areas 10PJ-N, 10PJ-E)",
+   "water_slugs": [
+    "point-judith-pond-ri"
+   ],
+   "water_match": "geometry",
+   "lat": 41.412,
+   "lon": -71.504,
+   "coord_source": "source",
+   "coord_precision_m": null,
+   "started_at": "2026-11-30T02:49:38Z",
+   "ended_at": "2026-12-04T17:36:35Z",
+   "time_precision": "poll",
+   "reported_at": null,
+   "published_at": "2026-11-30",
+   "source_updated_at": "2026-11-30",
+   "fetched_at": "2026-12-04T16:29:12Z",
+   "material": null,
+   "volume_gal": null,
+   "volume_text": null,
+   "estimate_flag": "unknown",
+   "authority": "Rhode Island Department of Environmental Management (DEM), Office of Water Resources shellfish program",
+   "advice_text": "Shellfish harvest closure (Rhode Island DEM): Pt Judith Pond Conditional Areas (Areas 10PJ-N, 10PJ-E), CLOSED. Scheduled to reopen: NOON 12/4 (DEM's schedule, not a confirmed reopening). DEM's table updated 2026-11-30.",
+   "advice_window_hours": null,
+   "advice_window_basis": null,
+   "source_url": "https://dem.ri.gov/shellfish",
+   "raw": {
+    "area_key": "areas-10pj-e-10pj-n",
+    "location": "Pt Judith Pond Conditional Areas (Areas 10PJ-N, 10PJ-E)",
+    "area_codes": [
+     "10PJ-N",
+     "10PJ-E"
+    ],
+    "footnote_mark": false,
+    "status_text": "CLOSED",
+    "scheduled_reopen": {
+     "text": "NOON 12/4",
+     "basis": "DEM's stated plan for reopening, as DEM wrote it: not a confirmed reopening, and never used as an end",
+     "at": "2026-12-04T12:00:00-05:00",
+     "precision": "hour"
+    },
+    "scheduled_reopen_passed": false,
+    "table_updated": "2026-11-30",
+    "table_updates": [
+     {
+      "updated": "2026-11-27",
+      "scheduled_reopen": "NOON 12/4",
+      "seen_at": "2026-11-30T02:49:38Z"
+     },
+     {
+      "updated": "2026-11-30",
+      "scheduled_reopen": "NOON 12/4",
+      "seen_at": "2026-11-30T19:01:17Z"
+     }
+    ],
+    "rain_totals_text": "Closure rain totals: TF Green Airport = 2.63\", Taunton = 2.61\", Westerly = 2.07\"",
+    "reason": null,
+    "reason_basis": "DEM's table gives no cause per area; its heading lists conditional-area (rain) closures and emergency closures (harmful algal blooms, sewage releases) together",
+    "start_basis": "this site's first read of DEM's table that listed the closure: DEM's table gives no closure date, and its 'Updated' date is the table's publication, not the closure's start",
+    "time_zone": "America/New_York",
+    "_first_seen_at": "2026-11-30T02:49:38Z",
+    "_last_seen_in_source": "2026-12-04T16:29:12Z",
+    "_poll_confirmed": true,
+    "page_url": "https://dem.ri.gov/shellfish",
+    "state": "RI",
+    "_point_extent_only": true,
+    "point_basis": "a point inside the area: the representative point of DEM's own polygon for it (Shellfish Harvest Restrictions layer, June 2026), 0.001 degree; the marker of a part of the water, which is never coloured whole",
+    "area_polygon": {
+     "layer": "https://risegis.ri.gov/hosting/rest/services/RIDEM/Shellfish_Harvest_Restrictions_FS/FeatureServer/0",
+     "objectids": [
+      110,
+      111
+     ],
+     "sfcid": "GA10-8, GA10-9",
+     "layer_name": "Point Judith Pond",
+     "edition": "June 2026"
+    },
+    "water_basis": "DEM names Point Judith Pond; 94 and 91 percent of its two parts lie in its record",
+    "ended_at_precision": "poll",
+    "end_basis": "the first complete read of DEM's table that no longer listed the area as closed, an upper bound: DEM's table gives no reopening time",
+    "_unlisted_since": "2026-12-04T17:36:35Z",
+    "end_seen_as": "listed OPEN"
+   },
+   "parse_error": null,
+   "duplicate_of": null
+  },
+  {
+   "event_id": "ri-ridem-shellfish-closure-page:areas-8a-8c:20261127T140057Z",
+   "source_id": "ri-ridem-shellfish-closure-page",
+   "source_record_id": "areas-8a-8c:20261127T140057Z",
+   "parent_event_id": null,
+   "event_type": "shellfish_closure",
+   "status": "advisory_lifted",
+   "discharger_id": null,
+   "discharger_name": null,
+   "npdes_permit": null,
+   "outfall_id": null,
+   "outfall_name": null,
+   "waterbody_text": "Greenwich Bay Area (Areas 8A, 8C)",
+   "water_slugs": [
+    "narragansett-bay-ri"
+   ],
+   "water_match": "geometry",
+   "lat": 41.676,
+   "lon": -71.418,
+   "coord_source": "source",
+   "coord_precision_m": null,
+   "started_at": "2026-11-27T14:00:57Z",
+   "ended_at": "2026-12-04T17:36:35Z",
+   "time_precision": "poll",
+   "reported_at": null,
+   "published_at": "2026-11-30",
+   "source_updated_at": "2026-11-30",
+   "fetched_at": "2026-12-04T16:29:12Z",
+   "material": null,
+   "volume_gal": null,
+   "volume_text": null,
+   "estimate_flag": "unknown",
+   "authority": "Rhode Island Department of Environmental Management (DEM), Office of Water Resources shellfish program",
+   "advice_text": "Shellfish harvest closure (Rhode Island DEM): Greenwich Bay Area (Areas 8A, 8C), CLOSED. Scheduled to reopen: NOON 12/4 (DEM's schedule, not a confirmed reopening). DEM's table updated 2026-11-30.",
+   "advice_window_hours": null,
+   "advice_window_basis": null,
+   "source_url": "https://dem.ri.gov/shellfish",
+   "raw": {
+    "area_key": "areas-8a-8c",
+    "location": "Greenwich Bay Area (Areas 8A, 8C)",
+    "area_codes": [
+     "8A",
+     "8C"
+    ],
+    "footnote_mark": true,
+    "status_text": "CLOSED",
+    "scheduled_reopen": {
+     "text": "NOON 12/4",
+     "basis": "DEM's stated plan for reopening, as DEM wrote it: not a confirmed reopening, and never used as an end",
+     "at": "2026-12-04T12:00:00-05:00",
+     "precision": "hour"
+    },
+    "scheduled_reopen_passed": false,
+    "table_updated": "2026-11-30",
+    "table_updates": [
+     {
+      "updated": "2026-11-27",
+      "scheduled_reopen": "NOON 12/4",
+      "seen_at": "2026-11-27T14:00:57Z"
+     },
+     {
+      "updated": "2026-11-30",
+      "scheduled_reopen": "NOON 12/4",
+      "seen_at": "2026-11-30T19:01:17Z"
+     }
+    ],
+    "rain_totals_text": "Closure rain totals: TF Green Airport = 2.63\", Taunton = 2.61\", Westerly = 2.07\"",
+    "reason": null,
+    "reason_basis": "DEM's table gives no cause per area; its heading lists conditional-area (rain) closures and emergency closures (harmful algal blooms, sewage releases) together",
+    "start_basis": "this site's first read of DEM's table that listed the closure: DEM's table gives no closure date, and its 'Updated' date is the table's publication, not the closure's start",
+    "time_zone": "America/New_York",
+    "_first_seen_at": "2026-11-27T14:00:57Z",
+    "_last_seen_in_source": "2026-12-04T16:29:12Z",
+    "_poll_confirmed": true,
+    "page_url": "https://dem.ri.gov/shellfish",
+    "state": "RI",
+    "_point_extent_only": true,
+    "point_basis": "a point inside the area: the representative point of DEM's own polygon for it (Shellfish Harvest Restrictions layer, June 2026), 0.001 degree; the marker of a part of the water, which is never coloured whole",
+    "area_polygon": {
+     "layer": "https://risegis.ri.gov/hosting/rest/services/RIDEM/Shellfish_Harvest_Restrictions_FS/FeatureServer/0",
+     "objectids": [
+      94
+     ],
+     "sfcid": "GA8-5",
+     "layer_name": "Greenwich Bay",
+     "edition": "June 2026"
+    },
+    "water_basis": "Greenwich Bay has no record here; 99.4 percent of the area lies in the Narragansett Bay record",
+    "ended_at_precision": "poll",
+    "end_basis": "the first complete read of DEM's table that no longer listed the area as closed, an upper bound: DEM's table gives no reopening time",
+    "_unlisted_since": "2026-12-04T17:36:35Z",
+    "end_seen_as": "listed OPEN"
+   },
+   "parse_error": null,
+   "duplicate_of": null
+  },
+  {
+   "event_id": "ri-ridem-shellfish-closure-page:areas-5:20261127T140057Z",
+   "source_id": "ri-ridem-shellfish-closure-page",
+   "source_record_id": "areas-5:20261127T140057Z",
+   "parent_event_id": null,
+   "event_type": "shellfish_closure",
+   "status": "advisory_lifted",
+   "discharger_id": null,
+   "discharger_name": null,
+   "npdes_permit": null,
+   "outfall_id": null,
+   "outfall_name": null,
+   "waterbody_text": "Kickemuit River (Area 5)",
+   "water_slugs": [
+    "mount-hope-bay-ri"
+   ],
+   "water_match": "geometry",
+   "lat": 41.708,
+   "lon": -71.247,
+   "coord_source": "source",
+   "coord_precision_m": null,
+   "started_at": "2026-11-27T14:00:57Z",
+   "ended_at": "2026-12-04T17:36:35Z",
+   "time_precision": "poll",
+   "reported_at": null,
+   "published_at": "2026-11-30",
+   "source_updated_at": "2026-11-30",
+   "fetched_at": "2026-12-04T16:29:12Z",
+   "material": null,
+   "volume_gal": null,
+   "volume_text": null,
+   "estimate_flag": "unknown",
+   "authority": "Rhode Island Department of Environmental Management (DEM), Office of Water Resources shellfish program",
+   "advice_text": "Shellfish harvest closure (Rhode Island DEM): Kickemuit River (Area 5), CLOSED. Scheduled to reopen: NOON 12/4 (DEM's schedule, not a confirmed reopening). DEM's table updated 2026-11-30.",
+   "advice_window_hours": null,
+   "advice_window_basis": null,
+   "source_url": "https://dem.ri.gov/shellfish",
+   "raw": {
+    "area_key": "areas-5",
+    "location": "Kickemuit River (Area 5)",
+    "area_codes": [
+     "5"
+    ],
+    "footnote_mark": false,
+    "status_text": "CLOSED",
+    "scheduled_reopen": {
+     "text": "NOON 12/4",
+     "basis": "DEM's stated plan for reopening, as DEM wrote it: not a confirmed reopening, and never used as an end",
+     "at": "2026-12-04T12:00:00-05:00",
+     "precision": "hour"
+    },
+    "scheduled_reopen_passed": false,
+    "table_updated": "2026-11-30",
+    "table_updates": [
+     {
+      "updated": "2026-11-27",
+      "scheduled_reopen": "NOON 12/4",
+      "seen_at": "2026-11-27T14:00:57Z"
+     },
+     {
+      "updated": "2026-11-30",
+      "scheduled_reopen": "NOON 12/4",
+      "seen_at": "2026-11-30T19:01:17Z"
+     }
+    ],
+    "rain_totals_text": "Closure rain totals: TF Green Airport = 2.63\", Taunton = 2.61\", Westerly = 2.07\"",
+    "reason": null,
+    "reason_basis": "DEM's table gives no cause per area; its heading lists conditional-area (rain) closures and emergency closures (harmful algal blooms, sewage releases) together",
+    "start_basis": "this site's first read of DEM's table that listed the closure: DEM's table gives no closure date, and its 'Updated' date is the table's publication, not the closure's start",
+    "time_zone": "America/New_York",
+    "_first_seen_at": "2026-11-27T14:00:57Z",
+    "_last_seen_in_source": "2026-12-04T16:29:12Z",
+    "_poll_confirmed": true,
+    "page_url": "https://dem.ri.gov/shellfish",
+    "state": "RI",
+    "_point_extent_only": true,
+    "point_basis": "a point inside the area: the representative point of DEM's own polygon for it (Shellfish Harvest Restrictions layer, June 2026), 0.001 degree; the marker of a part of the water, which is never coloured whole",
+    "area_polygon": {
+     "layer": "https://risegis.ri.gov/hosting/rest/services/RIDEM/Shellfish_Harvest_Restrictions_FS/FeatureServer/0",
+     "objectids": [
+      70
+     ],
+     "sfcid": "GA5-4",
+     "layer_name": "Mount Hope Bay; Kickemuit River and Vicinity",
+     "edition": "June 2026"
+    },
+    "water_basis": "the Kickemuit River has no record here; 98.6 percent of the area lies in the Mount Hope Bay record",
+    "ended_at_precision": "poll",
+    "end_basis": "the first complete read of DEM's table that no longer listed the area as closed, an upper bound: DEM's table gives no reopening time",
+    "_unlisted_since": "2026-12-04T17:36:35Z",
+    "end_seen_as": "listed OPEN"
+   },
+   "parse_error": null,
+   "duplicate_of": null
+  },
+  {
+   "event_id": "ri-ridem-shellfish-closure-page:areas-1a:20261127T140057Z",
+   "source_id": "ri-ridem-shellfish-closure-page",
+   "source_record_id": "areas-1a:20261127T140057Z",
+   "parent_event_id": null,
+   "event_type": "shellfish_closure",
+   "status": "advisory_lifted",
+   "discharger_id": null,
+   "discharger_name": null,
+   "npdes_permit": null,
+   "outfall_id": null,
+   "outfall_name": null,
+   "waterbody_text": "Upper Bay Conditional Area (Area 1A)",
+   "water_slugs": [
+    "narragansett-bay-ri"
+   ],
+   "water_match": "geometry",
+   "lat": 41.7,
+   "lon": -71.329,
+   "coord_source": "source",
+   "coord_precision_m": null,
+   "started_at": "2026-11-27T14:00:57Z",
+   "ended_at": "2026-12-04T17:36:35Z",
+   "time_precision": "poll",
+   "reported_at": null,
+   "published_at": "2026-11-30",
+   "source_updated_at": "2026-11-30",
+   "fetched_at": "2026-12-04T16:29:12Z",
+   "material": null,
+   "volume_gal": null,
+   "volume_text": null,
+   "estimate_flag": "unknown",
+   "authority": "Rhode Island Department of Environmental Management (DEM), Office of Water Resources shellfish program",
+   "advice_text": "Shellfish harvest closure (Rhode Island DEM): Upper Bay Conditional Area (Area 1A), CLOSED. Scheduled to reopen: NOON 12/4 (DEM's schedule, not a confirmed reopening). DEM's table updated 2026-11-30.",
+   "advice_window_hours": null,
+   "advice_window_basis": null,
+   "source_url": "https://dem.ri.gov/shellfish",
+   "raw": {
+    "area_key": "areas-1a",
+    "location": "Upper Bay Conditional Area (Area 1A)",
+    "area_codes": [
+     "1A"
+    ],
+    "footnote_mark": false,
+    "status_text": "CLOSED",
+    "scheduled_reopen": {
+     "text": "NOON 12/4",
+     "basis": "DEM's stated plan for reopening, as DEM wrote it: not a confirmed reopening, and never used as an end",
+     "at": "2026-12-04T12:00:00-05:00",
+     "precision": "hour"
+    },
+    "scheduled_reopen_passed": false,
+    "table_updated": "2026-11-30",
+    "table_updates": [
+     {
+      "updated": "2026-11-27",
+      "scheduled_reopen": "NOON 12/4",
+      "seen_at": "2026-11-27T14:00:57Z"
+     },
+     {
+      "updated": "2026-11-30",
+      "scheduled_reopen": "NOON 12/4",
+      "seen_at": "2026-11-30T19:01:17Z"
+     }
+    ],
+    "rain_totals_text": "Closure rain totals: TF Green Airport = 2.63\", Taunton = 2.61\", Westerly = 2.07\"",
+    "reason": null,
+    "reason_basis": "DEM's table gives no cause per area; its heading lists conditional-area (rain) closures and emergency closures (harmful algal blooms, sewage releases) together",
+    "start_basis": "this site's first read of DEM's table that listed the closure: DEM's table gives no closure date, and its 'Updated' date is the table's publication, not the closure's start",
+    "time_zone": "America/New_York",
+    "_first_seen_at": "2026-11-27T14:00:57Z",
+    "_last_seen_in_source": "2026-12-04T16:29:12Z",
+    "_poll_confirmed": true,
+    "page_url": "https://dem.ri.gov/shellfish",
+    "state": "RI",
+    "_point_extent_only": true,
+    "point_basis": "a point inside the area: the representative point of DEM's own polygon for it (Shellfish Harvest Restrictions layer, June 2026), 0.001 degree; the marker of a part of the water, which is never coloured whole",
+    "area_polygon": {
+     "layer": "https://risegis.ri.gov/hosting/rest/services/RIDEM/Shellfish_Harvest_Restrictions_FS/FeatureServer/0",
+     "objectids": [
+      104
+     ],
+     "sfcid": "GA1-1",
+     "layer_name": "Upper Narragansett Bay Area \"A\"",
+     "edition": "June 2026"
+    },
+    "water_basis": "98.6 percent of the area lies in the Narragansett Bay record",
+    "ended_at_precision": "poll",
+    "end_basis": "the first complete read of DEM's table that no longer listed the area as closed, an upper bound: DEM's table gives no reopening time",
+    "_unlisted_since": "2026-12-04T17:36:35Z",
+    "end_seen_as": "listed OPEN"
+   },
+   "parse_error": null,
+   "duplicate_of": null
+  },
+  {
+   "event_id": "ri-ridem-shellfish-closure-page:areas-17:20261127T140057Z",
+   "source_id": "ri-ridem-shellfish-closure-page",
+   "source_record_id": "areas-17:20261127T140057Z",
+   "parent_event_id": null,
+   "event_type": "shellfish_closure",
+   "status": "advisory_lifted",
+   "discharger_id": null,
+   "discharger_name": null,
+   "npdes_permit": null,
+   "outfall_id": null,
+   "outfall_name": null,
+   "waterbody_text": "Mount Hope Bay (Area 17)",
+   "water_slugs": [
+    "mount-hope-bay-ri"
+   ],
+   "water_match": "geometry",
+   "lat": 41.678,
+   "lon": -71.231,
+   "coord_source": "source",
+   "coord_precision_m": null,
+   "started_at": "2026-11-27T14:00:57Z",
+   "ended_at": "2026-12-04T17:36:35Z",
+   "time_precision": "poll",
+   "reported_at": null,
+   "published_at": "2026-11-30",
+   "source_updated_at": "2026-11-30",
+   "fetched_at": "2026-12-04T16:29:12Z",
+   "material": null,
+   "volume_gal": null,
+   "volume_text": null,
+   "estimate_flag": "unknown",
+   "authority": "Rhode Island Department of Environmental Management (DEM), Office of Water Resources shellfish program",
+   "advice_text": "Shellfish harvest closure (Rhode Island DEM): Mount Hope Bay (Area 17), CLOSED. Scheduled to reopen: NOON 12/4 (DEM's schedule, not a confirmed reopening). DEM's table updated 2026-11-30.",
+   "advice_window_hours": null,
+   "advice_window_basis": null,
+   "source_url": "https://dem.ri.gov/shellfish",
+   "raw": {
+    "area_key": "areas-17",
+    "location": "Mount Hope Bay (Area 17)",
+    "area_codes": [
+     "17"
+    ],
+    "footnote_mark": false,
+    "status_text": "CLOSED",
+    "scheduled_reopen": {
+     "text": "NOON 12/4",
+     "basis": "DEM's stated plan for reopening, as DEM wrote it: not a confirmed reopening, and never used as an end",
+     "at": "2026-12-04T12:00:00-05:00",
+     "precision": "hour"
+    },
+    "scheduled_reopen_passed": false,
+    "table_updated": "2026-11-30",
+    "table_updates": [
+     {
+      "updated": "2026-11-27",
+      "scheduled_reopen": "NOON 12/4",
+      "seen_at": "2026-11-27T14:00:57Z"
+     },
+     {
+      "updated": "2026-11-30",
+      "scheduled_reopen": "NOON 12/4",
+      "seen_at": "2026-11-30T19:01:17Z"
+     }
+    ],
+    "rain_totals_text": "Closure rain totals: TF Green Airport = 2.63\", Taunton = 2.61\", Westerly = 2.07\"",
+    "reason": null,
+    "reason_basis": "DEM's table gives no cause per area; its heading lists conditional-area (rain) closures and emergency closures (harmful algal blooms, sewage releases) together",
+    "start_basis": "this site's first read of DEM's table that listed the closure: DEM's table gives no closure date, and its 'Updated' date is the table's publication, not the closure's start",
+    "time_zone": "America/New_York",
+    "_first_seen_at": "2026-11-27T14:00:57Z",
+    "_last_seen_in_source": "2026-12-04T16:29:12Z",
+    "_poll_confirmed": true,
+    "page_url": "https://dem.ri.gov/shellfish",
+    "state": "RI",
+    "_point_extent_only": true,
+    "point_basis": "a point inside the area: the representative point of DEM's own polygon for it (Shellfish Harvest Restrictions layer, June 2026), 0.001 degree; the marker of a part of the water, which is never coloured whole",
+    "area_polygon": {
+     "layer": "https://risegis.ri.gov/hosting/rest/services/RIDEM/Shellfish_Harvest_Restrictions_FS/FeatureServer/0",
+     "objectids": [
+      117
+     ],
+     "sfcid": "GA17-1",
+     "layer_name": "Mount Hope Bay",
+     "edition": "June 2026"
+    },
+    "water_basis": "DEM names Mount Hope Bay; 99.6 percent of the area lies in its record",
+    "ended_at_precision": "poll",
+    "end_basis": "the first complete read of DEM's table that no longer listed the area as closed, an upper bound: DEM's table gives no reopening time",
+    "_unlisted_since": "2026-12-04T17:36:35Z",
+    "end_seen_as": "listed OPEN"
+   },
+   "parse_error": null,
+   "duplicate_of": null
+  },
+  {
+   "event_id": "ri-ridem-shellfish-closure-page:areas-16e:20261127T140057Z",
+   "source_id": "ri-ridem-shellfish-closure-page",
+   "source_record_id": "areas-16e:20261127T140057Z",
+   "parent_event_id": null,
+   "event_type": "shellfish_closure",
+   "status": "advisory_lifted",
+   "discharger_id": null,
+   "discharger_name": null,
+   "npdes_permit": null,
+   "outfall_id": null,
+   "outfall_name": null,
+   "waterbody_text": "Lower Providence River Conditional Area (Area 16E)",
+   "water_slugs": [
+    "providence-river-ri"
+   ],
+   "water_match": "geometry",
+   "lat": 41.731,
+   "lon": -71.365,
+   "coord_source": "source",
+   "coord_precision_m": null,
+   "started_at": "2026-11-27T14:00:57Z",
+   "ended_at": "2026-12-04T17:36:35Z",
+   "time_precision": "poll",
+   "reported_at": null,
+   "published_at": "2026-11-30",
+   "source_updated_at": "2026-11-30",
+   "fetched_at": "2026-12-04T16:29:12Z",
+   "material": null,
+   "volume_gal": null,
+   "volume_text": null,
+   "estimate_flag": "unknown",
+   "authority": "Rhode Island Department of Environmental Management (DEM), Office of Water Resources shellfish program",
+   "advice_text": "Shellfish harvest closure (Rhode Island DEM): Lower Providence River Conditional Area (Area 16E), CLOSED. Scheduled to reopen: NOON 12/4 (DEM's schedule, not a confirmed reopening). DEM's table updated 2026-11-30.",
+   "advice_window_hours": null,
+   "advice_window_basis": null,
+   "source_url": "https://dem.ri.gov/shellfish",
+   "raw": {
+    "area_key": "areas-16e",
+    "location": "Lower Providence River Conditional Area (Area 16E)",
+    "area_codes": [
+     "16E"
+    ],
+    "footnote_mark": true,
+    "status_text": "CLOSED",
+    "scheduled_reopen": {
+     "text": "NOON 12/4",
+     "basis": "DEM's stated plan for reopening, as DEM wrote it: not a confirmed reopening, and never used as an end",
+     "at": "2026-12-04T12:00:00-05:00",
+     "precision": "hour"
+    },
+    "scheduled_reopen_passed": false,
+    "table_updated": "2026-11-30",
+    "table_updates": [
+     {
+      "updated": "2026-11-27",
+      "scheduled_reopen": "NOON 12/4",
+      "seen_at": "2026-11-27T14:00:57Z"
+     },
+     {
+      "updated": "2026-11-30",
+      "scheduled_reopen": "NOON 12/4",
+      "seen_at": "2026-11-30T19:01:17Z"
+     }
+    ],
+    "rain_totals_text": "Closure rain totals: TF Green Airport = 2.63\", Taunton = 2.61\", Westerly = 2.07\"",
+    "reason": null,
+    "reason_basis": "DEM's table gives no cause per area; its heading lists conditional-area (rain) closures and emergency closures (harmful algal blooms, sewage releases) together",
+    "start_basis": "this site's first read of DEM's table that listed the closure: DEM's table gives no closure date, and its 'Updated' date is the table's publication, not the closure's start",
+    "time_zone": "America/New_York",
+    "_first_seen_at": "2026-11-27T14:00:57Z",
+    "_last_seen_in_source": "2026-12-04T16:29:12Z",
+    "_poll_confirmed": true,
+    "page_url": "https://dem.ri.gov/shellfish",
+    "state": "RI",
+    "_point_extent_only": true,
+    "point_basis": "a point inside the area: the representative point of DEM's own polygon for it (Shellfish Harvest Restrictions layer, June 2026), 0.001 degree; the marker of a part of the water, which is never coloured whole",
+    "area_polygon": {
+     "layer": "https://risegis.ri.gov/hosting/rest/services/RIDEM/Shellfish_Harvest_Restrictions_FS/FeatureServer/0",
+     "objectids": [
+      113
+     ],
+     "sfcid": "GA16-1",
+     "layer_name": "Providence River",
+     "edition": "June 2026"
+    },
+    "water_basis": "DEM names the Providence River; its record's line runs 3.8 km through the area",
+    "ended_at_precision": "poll",
+    "end_basis": "the first complete read of DEM's table that no longer listed the area as closed, an upper bound: DEM's table gives no reopening time",
+    "_unlisted_since": "2026-12-04T17:36:35Z",
+    "end_seen_as": "listed OPEN"
+   },
+   "parse_error": null,
+   "duplicate_of": null
+  }
+ ]
+}

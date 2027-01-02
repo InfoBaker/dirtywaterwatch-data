@@ -90,6 +90,13 @@ Record rules
     an area no open record holds, before the day of the read) leaves the whole part unread. In either form, an area
     a CLOSED row of the table lists under another grouping of codes leaves the part unread, so no closure that the
     notice still names ends.
+    DEM's third form (2027-01-01: "In addition to the conditional closures listed below, the following areas are
+    CLOSED due to excess rain on 12/24/2026 and are scheduled to reopen at sunrise on 1/4/2027:", with its list) is a
+    part in the "are CLOSED" form, taken under the same tests. The day after "due to ... on" is the day of the cause,
+    as DEM's sentence reads: never a closing day and never a start. DEM's cause words and that day are kept as DEM
+    wrote them (raw.notice_cause_text, "excess rain on 12/24/2026", and in raw.notice_updates). A cause in words other
+    than letters and spaces, a cause with the word "and" in it, a cause day that cannot be read as a date, or one
+    after the day of the read leaves the part unread.
   - Privacy: only the heading, the Updated line, the rain totals line, the notice and the table are read (the contact
     paragraph below the table is not). Every field is cleaned before any save; the raw save is the parsed rows as JSON.
 
@@ -142,9 +149,10 @@ NOTICE_WORDS = re.compile(r"will\s+CLOSE\s+at|scheduled\s+to\s+reopen", re.I)
 # a paragraph with no words (DEM's editor leaves "<p>&nbsp;</p>" between a paragraph and its list) is no part of the
 # notice
 EMPTY_PARAS = r"(?:<p\b[^>]*>(?:\s|&nbsp;|&#160;|<br\s*/?>)*</p>\s*)*"
-# a closing paragraph in either of DEM's two forms: "will CLOSE at ..." (2026-12-25) and "are CLOSED and are
-# scheduled to reopen ..." (2026-12-28, the same notice once the closing day has passed)
-NOTICE_LEAD = r"(?:will\s+CLOSE\s+at|are\s+CLOSED\s+and\s+are\s+scheduled\s+to\s+reopen)"
+# a closing paragraph in any of DEM's three forms: "will CLOSE at ..." (2026-12-25), "are CLOSED and are scheduled to
+# reopen ..." (2026-12-28, the same notice once the closing day has passed) and "are CLOSED due to <cause> on <day> and
+# are scheduled to reopen ..." (2027-01-01)
+NOTICE_LEAD = r"(?:will\s+CLOSE\s+at|are\s+CLOSED\s+and\s+are\s+scheduled\s+to\s+reopen|are\s+CLOSED\s+due\s+to\b)"
 NOTICE_PARA = re.compile(r"<p\b[^>]*>(?P<para>(?:(?!</p>).)*?" + NOTICE_LEAD + r"(?:(?!</p>).)*)</p>\s*" + EMPTY_PARAS +
                          r"<ul\b[^>]*>(?P<items>.*?)</ul>", re.I | re.S)
 # any other list of the notice, with the paragraph right before it when there is one: a part the reader cannot take
@@ -163,6 +171,11 @@ NOTICE_DATES = re.compile(r"will\s+CLOSE\s+at\s+(?P<close>[A-Za-z]+)\s+on\s+(?P<
                           r"scheduled\s+to\s+reopen\s+at\s+(?P<reopen>[A-Za-z]+)\s+on\s+(?P<rday>\d{1,2}/\d{1,2}/\d{4})", re.I)
 NOTICE_CLOSED_DATES = re.compile(r"are\s+CLOSED\s+and\s+are\s+scheduled\s+to\s+reopen\s+at\s+(?P<reopen>[A-Za-z]+)\s+on\s+"
                                  r"(?P<rday>\d{1,2}/\d{1,2}/\d{4})", re.I)
+# DEM's form of 2027-01-01: the cause and its day, then the reopening. The cause is letters and spaces only; its day is
+# the day of the cause (the rain), never a closing day
+NOTICE_CAUSE_DATES = re.compile(r"are\s+CLOSED\s+due\s+to\s+(?P<cause>[A-Za-z]+(?: [A-Za-z]+)*)\s+on\s+"
+                                r"(?P<causeday>\d{1,2}/\d{1,2}/\d{4})\s+and\s+are\s+scheduled\s+to\s+reopen\s+at\s+"
+                                r"(?P<reopen>[A-Za-z]+)\s+on\s+(?P<rday>\d{1,2}/\d{1,2}/\d{4})", re.I)
 # a whole paragraph gives no more than one closing statement and one scheduled reopening (one with none lacks its days)
 NOTICE_CLOSINGS = re.compile(r"\bwill\s+CLOSE\b|\bare\s+CLOSED\b", re.I)
 NOTICE_REOPENS = re.compile(r"\bscheduled\s+to\s+reopen\b", re.I)
@@ -478,11 +491,25 @@ def notice_part(para: str, items_html: str) -> tuple[list[dict] | None, str | No
     closing statement and one "scheduled to reopen" in the paragraph, with both days ("will CLOSE at ...") or, in
     DEM's form for a closing day past ("are CLOSED and are scheduled to reopen at ..."), the reopening day (form
     "closed", no closing day: parse_notice checks the day against the closure's start); a list of items only, each item's text one place and the area
-    codes the reader takes, no code twice."""
+    codes the reader takes, no code twice. DEM's form "are CLOSED due to <cause> on <day> and are scheduled to reopen
+    at ..." is form "closed" too: the cause words and their day are kept as DEM wrote them (cause_text, cause_day),
+    and that day is never a closing day."""
     text = re.sub(r"\s+", " ", text_of(para)).strip()
     if len(NOTICE_CLOSINGS.findall(text)) > 1 or len(NOTICE_REOPENS.findall(text)) > 1:
         return None, "a paragraph of DEM's notice with more than one closing or scheduled reopening"
     dm, cm = NOTICE_DATES.search(text), NOTICE_CLOSED_DATES.search(text)
+    cause_text = cause_day = None
+    if re.search(r"\bare\s+CLOSED\s+due\s+to\b", text, re.I):
+        xm = NOTICE_CAUSE_DATES.search(text)
+        try:
+            cause_day = us_date(xm.group("causeday")) if xm else None
+        except ValueError:
+            cause_day = None
+        # a cause with the word "and" ("excess rain and runoff") may join a second statement: not taken
+        if cause_day is None or re.search(r"\band\b", xm.group("cause"), re.I):
+            return None, "a paragraph of DEM's notice whose cause the reader cannot take"
+        cause_text = f"{xm.group('cause')} on {xm.group('causeday')}"
+        dm = cm = xm
     try:
         if cm:
             cday, rday, form = None, us_date(cm.group("rday")), "closed"
@@ -516,7 +543,9 @@ def notice_part(para: str, items_html: str) -> tuple[list[dict] | None, str | No
                 "item_text": P.clean_field(t, "place"), "paragraph": P.clean_field(text, "place"), "form": form,
                 "close_text": f"{dm.group('close')} on {dm.group('cday')}" if cday else None,
                 "close_day": cday.isoformat() if cday else None,
-                "reopen_text": f"{dm.group('reopen')} on {dm.group('rday')}", "reopen_day": rday.isoformat()})
+                "reopen_text": f"{dm.group('reopen')} on {dm.group('rday')}", "reopen_day": rday.isoformat(),
+                **({"cause_text": P.clean_field(cause_text, "place"), "cause_day": cause_day.isoformat()}
+                   if cause_text else {})})
     if len({area_key_of(a["code"]) for a in areas}) != len(areas):
         return None, "an area named twice in DEM's notice"
     return areas, None
@@ -542,11 +571,14 @@ def part_checks(areas: list[dict], starts: dict | None, table_codes: set, table_
     a CLOSED row of the table lists under another grouping of codes (the row's key is not the notice's) is not taken,
     in either form: the notice's record would end while the notice still names it. In DEM's "are CLOSED" form, a
     reopening day before the start of the closure the area continues (starts: area key to the local day an open record
-    started, the table's rows included; an area no open record holds starts at this read, read_day) is not taken."""
+    started, the table's rows included; an area no open record holds starts at this read, read_day) is not taken. A
+    cause day after the day of the read is not taken."""
     for a in areas:
         k = key_of({"codes": notice_codes(a["table_code"])})
         if a["table_code"] in table_codes and k not in table_keys:
             return "an area of DEM's notice the table lists in another group of areas"
+    if read_day and any(a.get("cause_day") and a["cause_day"] > read_day for a in areas):
+        return "a day of DEM's notice after the read"
     for a in areas:
         k = key_of({"codes": notice_codes(a["table_code"])})
         if a["form"] != "closed":
@@ -661,6 +693,7 @@ def notice_entry(raw: dict) -> dict:
     born = raw.get("start_basis") in (NOTICE_START_BASIS, NOTICE_FIRST_READ_BASIS)
     return {"updated": raw.get("table_updated"), "paragraph": raw.get("notice_paragraph"),
             "item": raw.get("notice_item"), "scheduled_reopen": (raw.get("scheduled_reopen") or {}).get("text"),
+            **({"cause": raw["notice_cause_text"]} if raw.get("notice_cause_text") else {}),
             "seen_at": raw.get("_first_seen_at") if born else None}
 
 
@@ -669,7 +702,7 @@ def notice_updates(praw: dict, a: dict, updated: str, fetched: str) -> list[dict
     read that showed them; None while the words have not changed."""
     ups = list(praw.get("notice_updates") or [])
     now = {"updated": updated, "paragraph": a["paragraph"], "item": a["item_text"], "scheduled_reopen": a["reopen_text"],
-           "seen_at": fetched}
+           **({"cause": a["cause_text"]} if a.get("cause_text") else {}), "seen_at": fetched}
     if not ups and praw.get("notice_paragraph") and \
             (praw["notice_paragraph"], praw.get("notice_item")) != (a["paragraph"], a["item_text"]):
         ups.append(notice_entry(praw))
@@ -787,7 +820,8 @@ def build(page: str, fetched: str, previous: list[dict]) -> tuple[list[dict], di
         close_text = a["close_text"] or praw.get("notice_close_text")
         raw = {"area_key": k, "location": a["location"], "area_codes": codes, "notice_code": a["code"],
                "listed_by": "notice", "notice_heading": notice.get("heading"), "notice_paragraph": a["paragraph"],
-               "notice_item": a["item_text"], "notice_close_text": close_text, "scheduled_reopen": sr,
+               "notice_item": a["item_text"], "notice_close_text": close_text,
+               **({"notice_cause_text": a["cause_text"]} if a.get("cause_text") else {}), "scheduled_reopen": sr,
                "scheduled_reopen_passed": passed, "table_updated": parsed["updated"],
                "rain_totals_text": parsed["rain_totals_text"], "reason": reason, "reason_basis": NOTICE_REASON_BASIS,
                "start_basis": (praw.get("start_basis") or START_BASIS) if prev else

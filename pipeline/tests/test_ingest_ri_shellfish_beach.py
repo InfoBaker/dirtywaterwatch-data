@@ -1439,3 +1439,135 @@ def test_parse_takes_the_closed_form_and_checks_its_day_against_the_start():
     later = D.parse(DEC_1228, READ_1228, {"areas-1b": "2027-01-05"})                 # a start after the reopening
     assert [u["reason"] for u in later["unread"]] == ["a reopening day of DEM's notice before the closure's start"]
     assert len(later["notice"]["areas"]) == 7
+
+
+# DEM's notice of 2027-01-01 (the runner's read at 22:15:57Z, its words kept in that read's unread entry): one part,
+# "In addition to the conditional closures listed below, the following areas are CLOSED due to excess rain on
+# 12/24/2026 and are scheduled to reopen at sunrise on 1/4/2027:" with Upper Bay area 1B, the rain totals line of that
+# read, and the table updated 1/1/2027 with its six rows CLOSED, SUNRISE 1/5. An edited copy of the page of 2026-12-26
+# in DEM's words of that read. ri_dem_shellfish_2027-01-01_records.json: the 20 records the runner saved at that read,
+# as the runner wrote them.
+JAN_1_PARA = ("In addition to the conditional closures listed below, the following areas are CLOSED due to excess rain "
+              "on 12/24/2026 and are scheduled to reopen at sunrise on 1/4/2027:")
+JAN_1_RAIN = 'Closure rain totals: TF Green Airport = 1.31.", Taunton = 1.31", Westerly = 1.60"'
+READ_0101, READ_0102 = "2027-01-01T22:15:57Z", "2027-01-02T15:00:00Z"
+RUNNER_0101 = json.loads((FIX / "ri_dem_shellfish_2027-01-01_records.json").read_text())
+NOTICE_SEVEN = {("3",), ("9",), ("10PJ",), ("10PP",), ("11NG",), ("11Q",), ("11W",)}
+
+
+def jan_1(para=JAN_1_PARA, items="<li>Upper Bay area 1B</li>\n"):
+    page = edit(with_notice(f"<p>{para}</p>\n<ul>\n{items}</ul>\n"), "Updated 12/25/2026", "Updated 1/1/2027")
+    page = edit(page, re.search(r"Closure rain totals:[^<]*", page).group(0), JAN_1_RAIN)
+    return re.sub(r"SUNRISE 1/[14]</h5>", "SUNRISE 1/5</h5>", page)
+
+
+JAN_1 = jan_1()
+
+
+def test_the_runners_read_of_january_1_takes_dems_third_form(run_dem):
+    prev = RUNNER_0101["records"]
+    assert RUNNER_0101["fetched_at"] == READ_0101 and len(prev) == 20
+    assert sum(1 for r in prev if r["status"] == "advisory_active") == 14
+    recs, meta = D.build(JAN_1, READ_0102, prev)
+    assert meta["unread"] == [] and meta["opened"] == 0 and meta["held_unread"] == 0
+    assert meta["lifted_this_read"] == 7 and meta["advisory_active"] == 7 and meta["closed"] == 6
+    assert meta["notice_areas"] == ["1B"] and meta["notice_records"] == 1
+    was = {r["source_record_id"]: r for r in prev}
+    assert set(was) == {r["source_record_id"] for r in recs}
+    n = notice_of(recs)
+    b, pb = n[("1B",)], notice_of(prev)[("1B",)]
+    assert b["source_record_id"] == pb["source_record_id"] and b["status"] == "advisory_active"
+    assert (b["started_at"], b["time_precision"], b["ended_at"]) == ("2026-12-25T00:00:00-05:00", "day", None)
+    assert b["raw"]["start_basis"] == D.NOTICE_START_BASIS
+    assert b["raw"]["notice_close_text"] == "SUNRISE on 12/25/2026"
+    assert b["raw"]["scheduled_reopen"]["text"] == "sunrise on 1/4/2027" and b["raw"]["scheduled_reopen"]["at"] == "2027-01-04"
+    assert b["raw"]["notice_paragraph"] == JAN_1_PARA and b["raw"]["notice_item"] == "Upper Bay area 1B"
+    assert b["raw"]["notice_cause_text"] == "excess rain on 12/24/2026" and b["raw"]["reason"] == "excess rain"
+    assert "_held_unread" not in b["raw"] and b["raw"]["table_updated"] == "2027-01-01"
+    assert b["raw"]["notice_updates"][:2] == pb["raw"]["notice_updates"]
+    assert b["raw"]["notice_updates"][2] == {"updated": "2027-01-01", "paragraph": JAN_1_PARA,
+                                             "item": "Upper Bay area 1B", "scheduled_reopen": "sunrise on 1/4/2027",
+                                             "cause": "excess rain on 12/24/2026", "seen_at": READ_0102}
+    assert b["advice_text"] == ("Shellfish harvest closure (Rhode Island DEM's emergency closure notice, for excess "
+                                "rain): Upper Bay area 1B. DEM's notice gave the closing as sunrise on 12/25/2026 and "
+                                "now gives the reopening as sunrise on 1/4/2027 (DEM's schedule, not a confirmed "
+                                "reopening). DEM's page updated 2027-01-01.")
+    # the seven areas DEM's notice no longer names end at this read; their starts stay
+    ended = {k: r for k, r in n.items() if r["status"] == "advisory_lifted"}
+    assert set(ended) == NOTICE_SEVEN
+    for k, r in ended.items():
+        assert r["ended_at"] == READ_0102 and r["raw"]["end_seen_as"] == "no longer named in DEM's notice"
+        assert r["started_at"] == was[r["source_record_id"]]["started_at"] == "2026-12-25T00:00:00-05:00"
+    # the table's six, as the table gives them; the six ended on Dec. 4 stay as they were
+    same = ("source_record_id", "event_id", "started_at", "ended_at", "status", "time_precision", "waterbody_text",
+            "water_slugs", "lat", "lon")
+    table = [r for r in recs if r["raw"].get("listed_by") != "notice"]
+    assert len(table) == 12
+    for r in table:
+        p = was[r["source_record_id"]]
+        assert {k: r[k] for k in same} == {k: p[k] for k in same}, r["source_record_id"]
+        if r["status"] == "advisory_active":
+            assert r["raw"]["scheduled_reopen"] == p["raw"]["scheduled_reopen"]
+            assert r["raw"]["table_updates"] == p["raw"]["table_updates"] and "_held_unread" not in r["raw"]
+        else:
+            assert r == p
+    assert sum(1 for r in table if r["status"] == "advisory_active") == 6
+    # the run reads it whole: health back, no barrier
+    (D.EVENTS_DIR / f"{D.SOURCE_ID}.json").write_text(json.dumps({"records": prev, "meta": {}}))
+    code, doc = run_dem(JAN_1, READ_0102)
+    assert code == 0 and doc["ok"] is True and doc["meta"]["unread"] == [] and not doc["meta"].get("barriers")
+    # a second read of the same page changes nothing and keeps every id
+    again, m2 = D.build(JAN_1, "2027-01-02T16:00:00Z", recs)
+    assert m2["unread"] == [] and m2["lifted_this_read"] == 0 and m2["opened"] == 0
+    assert {r["event_id"]: r["status"] for r in again} == {r["event_id"]: r["status"] for r in recs}
+    b2 = notice_of(again)[("1B",)]
+    assert b2["raw"]["notice_updates"] == b["raw"]["notice_updates"] and b2["started_at"] == b["started_at"]
+
+
+def test_the_cause_day_is_never_a_closing_day():
+    parsed = D.parse(JAN_1, READ_0102)
+    assert parsed["unread"] == [] and len(parsed["notice"]["areas"]) == 1
+    a = parsed["notice"]["areas"][0]
+    assert (a["form"], a["close_day"], a["close_text"]) == ("closed", None, None)
+    assert (a["cause_text"], a["cause_day"]) == ("excess rain on 12/24/2026", "2026-12-24")
+    assert a["paragraph"] == JAN_1_PARA
+
+
+def test_an_area_no_open_record_holds_starts_at_our_first_read():
+    recs, meta = D.build(JAN_1, READ_0102, [])
+    assert meta["unread"] == [] and meta["notice_records"] == 1
+    b = notice_of(recs)[("1B",)]
+    assert (b["started_at"], b["time_precision"], b["raw"]["start_basis"]) == (READ_0102, "poll", FIRST_READ)
+    assert b["raw"]["notice_close_text"] is None and b["raw"]["notice_cause_text"] == "excess rain on 12/24/2026"
+    assert b["source_record_id"].endswith(":20270102T150000Z") and "notice_updates" not in b["raw"]
+    assert "gave the closing" not in b["advice_text"] and "12/24/2026" not in b["advice_text"]
+
+
+@pytest.mark.parametrize("para, reason", [
+    # the cause day after the day of the read (DEM's 12/24/2026 moved to 1/3/2027)
+    (JAN_1_PARA.replace("12/24/2026", "1/3/2027"), "a day of DEM's notice after the read"),
+    # a cause with digits or punctuation (invented words)
+    (JAN_1_PARA.replace("excess rain", "2 inches of rain"), "a paragraph of DEM's notice whose cause the reader cannot take"),
+    (JAN_1_PARA.replace("excess rain", "excess rain, runoff"),
+     "a paragraph of DEM's notice whose cause the reader cannot take"),
+    # a cause with the word "and" (invented words)
+    (JAN_1_PARA.replace("excess rain", "excess rain and runoff"),
+     "a paragraph of DEM's notice whose cause the reader cannot take"),
+    (JAN_1_PARA.replace("excess rain", "excess rain AND runoff"),
+     "a paragraph of DEM's notice whose cause the reader cannot take"),
+    # a cause day that is no date
+    (JAN_1_PARA.replace("12/24/2026", "13/45/2026"), "a paragraph of DEM's notice whose cause the reader cannot take"),
+    # two closings in the one paragraph
+    (JAN_1_PARA.replace("are scheduled", "are CLOSED and are scheduled"),
+     "a paragraph of DEM's notice with more than one closing or scheduled reopening"),
+])
+def test_a_third_form_paragraph_not_whole_is_unread_and_ends_nothing(para, reason):
+    prev = RUNNER_0101["records"]
+    recs, meta = D.build(jan_1(para), READ_0102, prev)
+    assert [u["reason"] for u in meta["unread"]] == [reason]
+    assert meta["unread"][0]["text"] == f"{para} Upper Bay area 1B"
+    assert meta["lifted_this_read"] == 0 and not [r for r in recs if r["status"] == "advisory_lifted"
+                                                  and r["raw"].get("listed_by") == "notice"]
+    b = notice_of(recs)[("1B",)]
+    assert b["raw"]["_held_unread"] and b["raw"]["notice_paragraph"] == DEC_28_PARA
+    assert "notice_cause_text" not in b["raw"]
