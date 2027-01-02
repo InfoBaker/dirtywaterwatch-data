@@ -32,6 +32,10 @@ Failures
   wait and 180 s a run (ingest/echo_pacing.py Throttle); past either the run asks nothing more. The research samples
   are not used as a fallback: they cover two parameters over shorter windows and would make a partial history look
   complete.
+  A MonitoringPeriodEndDate that is present and not in the form dd-Mon-yy fails its request: the request counts as
+  failed with the number of such rows, and none of its rows is used. meta.last_odd_period_end keeps the most recent
+  run that met such rows: the request, the count, the first value cut to 40 characters and the run's time. Later
+  runs carry it forward until a run meets such rows again.
 
 Lag and cadence
   DMRs are due the 15th of the following month and ECHO refreshes weekly, so a month appears
@@ -146,6 +150,20 @@ def month_bounds(period_end: str) -> tuple[str, str, str]:
     return first.isoformat(), last.isoformat(), first.strftime("%Y-%m")
 
 
+def period_end_reads(v) -> bool:
+    """True when a period end reads as dd-Mon-yy, the reading month_bounds does."""
+    try:
+        datetime.strptime(v, "%d-%b-%y")
+        return True
+    except (TypeError, ValueError):
+        return False
+
+
+def odd_value_text(v) -> str:
+    """A period end in another form as meta keeps it: at most 40 characters, printable ASCII, anything else '?'."""
+    return "".join(c if " " <= c <= "~" else "?" for c in str(v)[:40])
+
+
 def ddmon(s: str | None) -> str | None:
     try:
         return datetime.strptime(s, "%d-%b-%y").date().isoformat() if s else None
@@ -177,35 +195,58 @@ def main(argv=None) -> int:
     cells: dict[tuple, dict] = defaultdict(dict)
     names: dict[str, str] = {}
     fetch_log, skipped_internal = {}, Counter()
+    odd_rows, odd_first = Counter(), None      # rows whose period end is not dd-Mon-yy, per request; the first value
     budget = Budget()
     THROTTLE.reset()
     for permit in PERMITS:
         for code, label in PARAMS.items():
             res, how = fetch(permit, code, since, budget)
-            fetch_log[f"{permit}:{code}"] = how
+            req = f"{permit}:{code}"
+            fetch_log[req] = how
             if not res:
                 continue
             names[permit] = res.get("CWPName") or names.get(permit)
+            # this request's rows, put into cells only when none of its rows has a period end in another form
+            req_cells: dict[tuple, dict] = defaultdict(dict)
             for f in res.get("PermFeatures") or []:
                 for par in f.get("Parameters") or []:
                     if "internal" in (par.get("MonitoringLocationDesc") or "").lower():
                         skipped_internal[f"{permit}:{f['PermFeatureNmbr']}"] += len(par.get("DischargeMonitoringReports") or [])
                         continue
                     for row in par.get("DischargeMonitoringReports") or []:
-                        if not row.get("MonitoringPeriodEndDate"):
+                        pend = row.get("MonitoringPeriodEndDate")
+                        if pend is None or pend == "":
                             continue
-                        key = (permit, f["PermFeatureNmbr"], row["MonitoringPeriodEndDate"], row.get("LimitSetScheduleId"))
-                        prev = cells[key].get(label)
+                        if not period_end_reads(pend):
+                            # a period end in another form is counted for its request and the request fails
+                            odd_rows[req] += 1
+                            if odd_first is None:
+                                odd_first = {"request": req, "first": odd_value_text(pend)}
+                            continue
+                        key = (permit, f["PermFeatureNmbr"], pend, row.get("LimitSetScheduleId"))
+                        prev = req_cells[key].get(label)
                         # several value types per month (Concentration1/Quantity2): keep a reported value
                         if prev is None or (prev.get("DMRValueNmbr") in (None, "") and row.get("DMRValueNmbr") not in (None, "")):
                             row = dict(row, _location=par.get("MonitoringLocationDesc"), _param=par.get("ParameterDesc"))
-                            cells[key][label] = row
+                            req_cells[key][label] = row
+            if odd_rows[req]:
+                fetch_log[req] = f"failed ({odd_rows[req]} rows with a period end in another form)"
+            else:
+                for key, vals in req_cells.items():
+                    cells[key].update(vals)
             time.sleep(1)
 
+    # the most recent run that met period ends in another form; a run that meets none carries it forward
+    prev_meta = (read_json(common.EVENTS_DIR / f"{SOURCE_ID}.json", {}) or {}).get("meta")
+    last_odd = prev_meta.get("last_odd_period_end") if isinstance(prev_meta, dict) else None
+    if odd_first:
+        last_odd = {"request": odd_first["request"], "rows": sum(odd_rows.values()), "first": odd_first["first"],
+                    "seen_at": now_iso()}
     stop = f"stopped after {budget.consecutive} failures; " if budget.stopped else ""
     if not any(h == "live" for h in fetch_log.values()):
         # write_events with ok=False keeps the previous run's records
-        write_events(SOURCE_ID, [], ok=False, error=f"{stop}all requests failed: {fetch_log}")
+        write_events(SOURCE_ID, [], ok=False, error=f"{stop}all requests failed: {fetch_log}",
+                     meta={"last_odd_period_end": last_odd} if last_odd else None)
         print(f"{SOURCE_ID}: {stop}all requests failed; the previous records are kept", file=sys.stderr)
         return 1
 
@@ -292,6 +333,8 @@ def main(argv=None) -> int:
             "latest_month_by_outfall": dict(sorted(latest.items())),
             "skipped_internal_monitoring_points": dict(skipped_internal),
             "cadence": "weekly; DMRs due the 15th of the following month"}
+    if last_odd:
+        meta["last_odd_period_end"] = last_odd
     failed = {k: v for k, v in fetch_log.items() if v != "live"}
     if failed:
         # a partial pull never refreshes the feed: ok=False, previous records kept (a first run with
