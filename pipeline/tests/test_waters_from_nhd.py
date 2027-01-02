@@ -533,7 +533,7 @@ def test_the_osm_fallback_starts_nothing_when_the_wall_leaves_too_little_time(mo
 def test_the_mirror_check_and_the_queries_keep_inside_the_wall(monkeypatch):
     fake, row, asked, mirrors = _osm_fake(monkeypatch, 180.0, net_end=1060.0, clock=[1000.0] + [1001.0] * 20)
     N.Run.osm_state_pass(fake)
-    assert mirrors == [10.0]                     # 60 s left: each mirror is given a sixth of it, not 30 s
+    assert mirrors == [pytest.approx(59 / 6)]    # 59 s left at the check: each mirror is given a sixth of it, not 30 s
     assert asked == [1060.0]                     # the state query is cut to the wall
     # without a wall it is as it was: 30 s a mirror, a query started inside the budget not cut
     fake, row, asked, mirrors = _osm_fake(monkeypatch, 180.0, net_end=None, clock=[1000.0] + [1001.0] * 20)

@@ -76,7 +76,12 @@ that asks the network (NHDPlus, the other places of a name, the OSM fallback wit
 stops starting requests --finish-s seconds (60) before the wall, which are kept for the hand records from the cache, the
 placement check and the write; --budget-s, --place-budget and --osm-budget still apply inside it. The NHDPlus pass
 leaves the pass over the other places of a name its share: a third of the time left before that end when the NHDPlus
-pass begins, at most --place-budget. The run then checks
+pass begins, at most --place-budget. In such a run the OSM fallback answers a state query from its cache whatever the
+time left, and only a query that needs a request keeps to these limits. Its answers are read with three rules: a
+fallback stream record whose parts lie more than OSM_JOIN_MAX_KM apart is not written, and its target's row gives that
+reason; the answer for a target whose row in the file names records the file holds is set aside, and that row and its
+records stay as the file has them; a fallback record that takes the slug or the feature of a record the file holds is
+set aside, the file's record stays, and its target's row gives that reason (set_aside_on_file). The run then checks
 only the events the targets came from (the unplaced events with a waterbody text, already resolved when the targets
 were collected) against its records, not every event twice (evaluate_unplaced). The last line gives the seconds of
 each phase and why the run stopped. (Run 41788856038 took 11 minutes with --budget-s 300: 42 s loading the targets
@@ -2597,6 +2602,31 @@ def previous_rows(path=None) -> list[tuple]:
     return out
 
 
+def held_rows(path=None) -> dict:
+    """{target_key: target row} of the file on disk for the rows that name at least one slug and whose every slug is a
+    record the file holds."""
+    return on_file(path)[0]
+
+
+def on_file(path=None) -> tuple[dict, set, dict]:
+    """(held_rows, the slugs of every record the file on disk holds, {water_identity: slug} of every record that has
+    one), whatever a record's geometry; the identities are merge_waters' (water_identity), the first slug of each."""
+    try:
+        d = read_json(path or OUT) or {}
+    except ValueError:
+        return {}, set(), {}
+    waters = [r for r in d.get("waters") or [] if isinstance(r, dict) and r.get("slug")]
+    slugs = {r["slug"] for r in waters}
+    ids = {}
+    for r in waters:
+        k = water_identity(r)
+        if k is not None:
+            ids.setdefault(k, r["slug"])
+    # the last row of a key stands for it, as in merge_targets
+    rows = {target_key(r): r for r in d.get("targets") or [] if isinstance(r, dict)}
+    return {k: r for k, r in rows.items() if r.get("slugs") and all(s in slugs for s in r["slugs"])}, slugs, ids
+
+
 def slug_towns(r: dict) -> list[str]:
     """The towns a record's slug may take, in order: the towns of the report points near it (most reports first), the
     listed towns (operators' or reports' towns, no weight) that the record reaches, the towns it crosses, then the
@@ -3941,7 +3971,14 @@ def osm_record(t, spec: dict, d: dict, states: States, towns: Towns, existing_li
 OSM_STATE_MIRRORS = ["https://overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter",
                      "https://lz4.overpass-api.de/api/interpreter"]
 OSM_STATE_TIMEOUT = 90
-OSM_MIN_S = 10.0                # less time than this left: no Overpass query (nor mirror check) is started
+OSM_MIN_S = 10.0                # less time than this left: no Overpass request (nor mirror check) is started
+# With --wall-s a fallback stream record whose parts cannot all be joined by steps of at most this many km is not
+# written: of the 113 stream records the fallback built in the file, 111 join within 2.6 km and one within 6.0 km (the
+# stretches of one river), while the joins of separate streams of one name spanned 13.7, 25.7, 27 and 40.9 km.
+OSM_JOIN_MAX_KM = 10.0
+OSM_SEVERAL = "OpenStreetMap has several waters of this name here (parts {gap:.0f} km apart)"
+OSM_ON_FILE = "a water record of this name is in the file ({slug}): the OSM fallback's answer is not used"
+OSM_FEATURE_ON_FILE = "the file holds this OpenStreetMap feature as {slug}: the OSM fallback's answer is not used"
 
 
 def left_of(budget: float | None, end: float | None, now: float | None = None) -> float | None:
@@ -4008,11 +4045,53 @@ def mirror_order(mirrors=OSM_STATE_MIRRORS, timeout=30) -> list[str]:
     return [u for _, _, u in sorted(timed)]
 
 
+def state_path(q) -> Path:
+    """The cache file of one state query: data/raw/nhd-waters/osm-state/<hash>.json."""
+    return CACHE_DIR / "osm-state" / f"{hashlib.sha1(str(q).encode()).hexdigest()[:24]}.json"
+
+
+def state_cached(q, refresh: bool) -> bool:
+    """True when state_fetch answers this query from its cache, with no request."""
+    return not refresh and state_path(q).exists()
+
+
+def parts_gap_km(geom) -> float:
+    """The longest step (km) of the shortest set of steps that joins all the parts of a geometry, 0.0 for one part. A
+    step between two parts is the least distance between a vertex of one and a vertex of the other, on a plane scaled
+    at the parts' mean latitude as dist_m scales it."""
+    parts = [np.asarray(p.coords)[:, :2] for p in shapely.get_parts(geom) if not p.is_empty]
+    if len(parts) < 2:
+        return 0.0
+    lat0 = float(np.mean(np.concatenate(parts)[:, 1]))
+    k = np.array([111_320 * math.cos(math.radians(lat0)), 110_574])
+    pts = np.array([shapely.multipoints(c * k) for c in parts], dtype=object)
+    d = shapely.distance(pts[:, None], pts[None, :])
+    joined, best, longest = {0}, d[0].copy(), 0.0
+    while len(joined) < len(parts):
+        j = min((i for i in range(len(parts)) if i not in joined), key=lambda i: best[i])
+        longest = max(longest, float(best[j]))
+        joined.add(j)
+        best = np.minimum(best, d[j])
+    return longest / 1000
+
+
+def several_waters(rec: dict, how: str) -> tuple[dict | None, str]:
+    """(rec, how) for a fallback record, or (None, OSM_SEVERAL) for one with line geometry whose parts lie more than
+    OSM_JOIN_MAX_KM apart (parts_gap_km); an area record is returned as it is."""
+    geom = rec.get("_geom")
+    if geom is None or geom.geom_type not in ("LineString", "MultiLineString"):
+        return rec, how
+    gap = parts_gap_km(geom)
+    if gap > OSM_JOIN_MAX_KM:
+        return None, OSM_SEVERAL.format(gap=gap)
+    return rec, how
+
+
 def state_fetch(q: str, mirrors: list[str], refresh: bool, offline: bool, deadline: float | None = None):
     """(response, endpoint) for one state query, cached in data/raw/nhd-waters/osm-state/<hash>.json;
     two tries (the fastest instance, then the next), OSM_STATE_TIMEOUT s each, cut to the time left before deadline
     (time.monotonic()); (None, why) when both fail, why 'time budget used' when no time was left for a try."""
-    path = CACHE_DIR / "osm-state" / f"{hashlib.sha1(q.encode()).hexdigest()[:24]}.json"
+    path = state_path(q)
     if path.exists() and not refresh:
         d = json.loads(path.read_text())
         return d["response"], d.get("url")
@@ -4139,6 +4218,9 @@ class Run:
         self.stopped = None                     # why the run stopped early (BudgetExhausted), if it did
         self.rows_from = None                   # a --names run: its target rows are the reports' ("reports")
         self.net_end = None                     # --wall-s: time.monotonic() after which no pass starts a request
+        self.file_held = None                   # --wall-s: held_rows() of the file at the run's start
+        self.file_slugs, self.file_ids = set(), {}  # --wall-s: every slug and feature of the file at the run's start
+        self.held = {}                          # id(row) -> the file's row: the OSM fallback's answer set aside
 
     def attach(self, rec, row, t, how):
         rec["_targets"].append(row)
@@ -4411,10 +4493,15 @@ class Run:
                 row["_epa"].append((epa[k], rec))
         a = self.args
         if not row["how"] and t["name"] and t["points"] and not a.no_osm and has_kind(t["words"]):
+            held = (getattr(self, "file_held", None) or {}).get(target_key(row))
             if generic_name(t["name"]):
                 row["reason"] = f"{row['reason']}; a description, not a name: OSM not asked"
             else:
                 self.osm_queue.append((t, row))
+                if held is not None:
+                    # with --wall-s the fallback's answer for this target is set aside: the row and its records stay
+                    # as the file has them (kept_row)
+                    self.held[id(row)] = held
         if row["how"]:
             row["reason"] = None
 
@@ -4456,6 +4543,12 @@ class Run:
             found += 1
         print(f"  NHD high resolution: {n} targets asked, {found} with a record ({time.monotonic() - started:.0f} s)",
               flush=True)
+
+    def kept_row(self, row, out: dict) -> dict:
+        """The row written for a target row: the file's row, unchanged, for a target whose OSM fallback answer is set
+        aside because the file holds its records (resolve) when no later pass attached a record to it; out otherwise."""
+        held = getattr(self, "held", {}).get(id(row))
+        return held if held is not None and not row["how"] else out
 
     def not_reached(self, t) -> dict:
         row = self.new_row(t)
@@ -4623,6 +4716,8 @@ class Run:
         # the mirror check counts inside the budget; with --wall-s the budget is cut to the time left, the mirror check
         # and each query to it, and under OSM_MIN_S nothing is started (2026-11-04: the check alone took 62 s outside
         # the 180 s, two of the three instances not answering, and a query started inside the budget ran past it)
+        # With --wall-s a query whose answer is in the osm-state cache is answered from it whatever the time: only a
+        # query that needs a request meets the time tests, and the mirror check is made only for such a query.
         started = time.monotonic()
         budget, wall = getattr(a, "osm_budget", None), getattr(self, "net_end", None)
         deadline, mirror_timeout, no_time = None, 30.0, False
@@ -4632,34 +4727,51 @@ class Run:
             no_time = budget < OSM_MIN_S
         todos = {state: [x for x in items if not WX.is_cached(x[2], x[2]["key"], a.refresh)]
                  for state, items in by_state.items()}
-        # nothing to ask (nothing queued, or every queued name answered from the cache): no Overpass ping
-        if any(todos.values()) and not a.offline and not no_time:
+        queries = {}
+        for state, todo in todos.items():
+            specs = [sp for _, _, sp in todo]       # the accent-free form only for Puerto Rico (older callers' shape kept)
+            chunks = state_chunks(specs, True) if S.folds(state) else state_chunks(specs)
+            queries[state] = [(names, q, wall is not None and state_cached(q, a.refresh)) for names, box in chunks
+                              for q in [state_query(names, box, state) if S.folds(state) else state_query(names, box)]]
+        if wall is not None:
+            # the time left from the clock now, after the queries are built: no mirror check with less than
+            # OSM_MIN_S left or past the run's end
+            left = max(0.0, deadline - time.monotonic())
+            mirror_timeout, no_time = max(3.0, min(30.0, left / 6)), left < OSM_MIN_S
+        # nothing to ask (nothing queued, or every query answered from the cache): no Overpass ping
+        if any(not cached for qs in queries.values() for _, _, cached in qs) and not a.offline and not no_time:
             mirrors = mirror_order(timeout=mirror_timeout)
         else:
             mirrors = []
         for state, items in sorted(by_state.items()):
-            todo = todos[state]
+            todo, chunks = todos[state], queries[state]
             elements, failed, via = [], None, set()
-            over = budget is not None and todo and (no_time or time.monotonic() - started > budget)
-            if over:
-                failed = f"time budget of {budget:g} s used"
-            specs = [sp for _, _, sp in todo]       # the accent-free form only for Puerto Rico (older callers' shape kept)
-            chunks = state_chunks(specs, True) if S.folds(state) else state_chunks(specs)
+            over = (budget is not None and any(not cached for _, _, cached in chunks)
+                    and (no_time or time.monotonic() - started > budget))
             asked, stopped = set(), None
-            for names, box in ([] if over else chunks):
-                # the budget is checked before each query, not only between states: a state whose names split into
-                # several chunks stops at the budget too (review 2026-11-03 P3-9); its asked chunks still count
-                if budget is not None and time.monotonic() - started > budget:
-                    stopped = f"time budget of {budget:g} s used"
-                    break
-                q = state_query(names, box, state) if S.folds(state) else state_query(names, box)
+            if over:
+                stopped = f"time budget of {budget:g} s used"
+            for names, q, cached in chunks:
+                if not cached:
+                    if stopped:
+                        continue
+                    # the budget is checked before each query, not only between states: a state whose names split
+                    # into several chunks stops at the budget too (review 2026-11-03 P3-9); its asked chunks still count
+                    if budget is not None and time.monotonic() - started > budget:
+                        stopped = f"time budget of {budget:g} s used"
+                        continue
                 resp, how = state_fetch(q, mirrors, a.refresh, a.offline, deadline=deadline)
+                if resp is None and how == "time budget used" and wall is not None:
+                    stopped = f"time budget of {budget:g} s used"   # no time for this request: the later chunks go on
+                    continue
                 if resp is None:
                     failed = how
                     break
                 via.add(how)
                 elements.append(resp)
                 asked.update(names)
+            if stopped and not elements and not failed and (over or wall is not None):
+                failed, stopped = stopped, None     # out of time with nothing answered, cached or asked
             self.osm_states[state] = {"targets": len(items), "queries": len(chunks), "sent": len(elements),
                                       "failed": failed or stopped, "via": sorted(via)}
             print(f"  {state}: {len(items)} names, {len(todo)} asked in "
@@ -4667,6 +4779,8 @@ class Run:
                   f"{f'; FAILED ({failed})' if failed else ''}{f'; stopped after {len(elements)} ({stopped})' if stopped else ''}", flush=True)
             for t, row, spec in items:
                 self.osm_used += 1
+                if id(row) in getattr(self, "held", {}):
+                    continue                # the file holds this target's records: its answer is set aside (kept_row)
                 not_asked = bool(stopped) and not {spec["name"], *(spec.get("osm_names") or [])} <= asked
                 if WX.is_cached(spec, spec["key"], a.refresh):        # the per-name run's answer
                     d = json.loads((WX.CACHE_DIR / f"{spec['key']}.json").read_text())
@@ -4693,6 +4807,8 @@ class Run:
                 except Exception as ex:      # a malformed element must not stop the run
                     self.problems.append(f"{t['key']}: OSM fallback {error_text(ex)}")
                     continue
+                if rec is not None and wall is not None:
+                    rec, how = several_waters(rec, how)
                 if rec is None:
                     row["reason"] = f"{row['reason']}; {how}" if row["reason"] else how
                     continue
@@ -4701,13 +4817,19 @@ class Run:
                     rec.update(_targets=[], _weight=0, _slug_towns=Counter(), _key=k,
                                aliases=list(rec.get("aliases") or []))
                     self.feats[k] = rec
+                if wall is not None:                            # set_aside_on_file gives them back
+                    row["_reason_before_osm"], row["_osm_how"] = row["reason"], how
                 self.attach(self.feats[k], row, t, how)
                 row["reason"] = None
 
     def osm_one(self, t, row):
         a = self.args
         self.osm_used += 1
+        if id(row) in getattr(self, "held", {}):
+            return                          # the file holds this target's records: its answer is set aside (kept_row)
         rec, how = osm_fallback(t, self.states, self.towns, self.existing_list, a.refresh, a.offline)
+        if rec is not None and getattr(self, "net_end", None) is not None:
+            rec, how = several_waters(rec, how)
         if rec is None:
             row["reason"] = f"{row['reason']}; {how}" if row["reason"] else how
             return
@@ -4715,8 +4837,62 @@ class Run:
         if k not in self.feats:
             rec.update(_targets=[], _weight=0, _slug_towns=Counter(), _key=k, aliases=list(rec.get("aliases") or []))
             self.feats[k] = rec
+        if getattr(self, "net_end", None) is not None:     # set_aside_on_file gives them back
+            row["_reason_before_osm"], row["_osm_how"] = row["reason"], how
         self.attach(self.feats[k], row, t, how)
         row["reason"] = None
+
+    def set_aside_on_file(self) -> tuple[int, int]:
+        """With --wall-s: a record the OSM fallback built this run that takes the slug of a record the file held at the
+        run's start (file_slugs; the slugs as assign_slugs gives them over this run's records) or has the feature of
+        one (file_ids, water_identity as merge_waters reads it) is set aside. The file's record stays as it is; the
+        record and its own explanation leave its target rows, and a row left with no record takes the reason
+        OSM_ON_FILE (the slug; used when both apply) or OSM_FEATURE_ON_FILE after the reason it had, while a row that
+        keeps another record keeps its reason; the run goes on as if those targets had no answer. The slugs
+        are given again after each pass that sets a record aside, since another fallback record may then take a slug
+        the file holds; the passes end because each one sets at least one record aside or is the last. main calls it
+        after the fallback, so the hand records are built as if those targets had no answer, and again just before the
+        final slugs are given, on the same records. Returns the number of target rows set aside (by the slug, by the
+        feature)."""
+        if getattr(self, "net_end", None) is None:
+            return 0, 0
+        slugs, ids = getattr(self, "file_slugs", set()), getattr(self, "file_ids", {})
+        built = [r for r in self.feats.values() if not r.get("_existing")]
+        had = [(r, r.get("slug"), "slug" in r) for r in built]
+        n_slug = n_feature = 0
+        while True:
+            assign_slugs([r for r in self.feats.values() if not r.get("_existing")], self.existing, self.previous,
+                         self.kept_rows)
+            drop = []
+            for k, rec in self.feats.items():
+                if k[0] != "osm" or rec.get("_existing"):
+                    continue
+                if rec.get("slug") in slugs:
+                    drop.append((k, rec, OSM_ON_FILE.format(slug=rec["slug"]), "slug"))
+                elif water_identity(rec) in ids:
+                    drop.append((k, rec, OSM_FEATURE_ON_FILE.format(slug=ids[water_identity(rec)]), "feature"))
+            if not drop:
+                break
+            for k, rec, why, by in drop:
+                del self.feats[k]
+                for row in rec["_targets"]:
+                    # only this record and its own explanation leave the row; the reason it had before the
+                    # fallback, with the set-aside reason after it, comes back only when no record remains on it
+                    row["_recs"] = [x for x in row["_recs"] if x is not rec]
+                    own = row.pop("_osm_how", None)
+                    if own in row["how"]:
+                        row["how"].remove(own)
+                    before = row.pop("_reason_before_osm", None)
+                    if not row["_recs"] and not row["slugs"]:
+                        row["reason"] = f"{before}; {why}" if before else why
+                    n_slug += by == "slug"
+                    n_feature += by == "feature"
+        for r, slug, present in had:    # the final slugs are given in main
+            if present:
+                r["slug"] = slug
+            else:
+                r.pop("slug", None)
+        return n_slug, n_feature
 
     def checkpoint(self, i, n):
         """The file written with what is built so far, every CHECKPOINT_EVERY new records. A run with --wall-s writes
@@ -4850,6 +5026,8 @@ def main(argv=None):
 
     run = Run(nhd, states, towns, existing, args, http, skipped_reason)
     run.net_end = net_end
+    if net_end is not None:
+        run.file_held, run.file_slugs, run.file_ids = on_file()
     todo = targets[:args.limit] if args.limit else targets
     mark = time.monotonic()
     unreached = []
@@ -4885,6 +5063,7 @@ def main(argv=None):
         run.osm_pass()            # one Overpass query per name: slow, kept for debugging a single name
     else:
         run.osm_state_pass()      # one query per state, within --osm-budget seconds
+    by_slug, by_feature = run.set_aside_on_file()      # before the hand records: they are built as if not answered
     phases["osm"], mark = time.monotonic() - mark, time.monotonic()
     run.hand_pass(pairs)
     feats, target_rows, problems = run.feats, run.rows, run.problems
@@ -4893,11 +5072,20 @@ def main(argv=None):
         if not r["towns"]:      # no Census town or place crossed: the towns of the reports' points
             r["towns"] = sorted(x for x, n in r["_slug_towns"].most_common(3) if n)
             r["towns_from"] = "the Census places of the outfalls' and notices' points"
+    if net_end is not None:
+        # again on the records the final slugs are given to, the hand records included
+        s, f = run.set_aside_on_file()
+        by_slug, by_feature = by_slug + s, by_feature + f
+        recs = [r for r in feats.values() if not r.get("_existing")]
+        by_row = sum(1 for _, row in run.osm_queue[:args.osm_max] if id(row) in run.held)
+        print(f"  OSM fallback answers set aside, the file's records kept: {by_row + by_slug + by_feature} targets "
+              f"({by_row} by the file's row, {by_slug} by the record's slug, {by_feature} by the record's feature)",
+              flush=True)
     assign_slugs(recs, existing, run.previous, run.kept_rows)
     problems += validate(recs, states)
     taken = set(existing)
     problems += [f"slug {r['slug']} collides with an existing record" for r in recs if r["slug"] in taken]
-    rows = finish_rows(target_rows)
+    rows = [run.kept_row(r, out) for r, out in zip(target_rows, finish_rows(target_rows))]
     unmapped = [r for r in rows if not r["slugs"] and not r["reason"]]
     problems += [f"target {r['state']} {r['name']}: neither mapped nor given a reason" for r in unmapped]
 
@@ -6330,6 +6518,12 @@ TOOL_DETAIL = [
      "(the run's time or request limit was reached on {date})"),
     (re.compile(r"build error \([A-Za-z_]+(?:Error|Exception)[^)]*\)|OSM fallback failed \([A-Za-z_]+\)"),
      "the record could not be built on {date} (a fault in the build, logged)"),
+    (re.compile(r"OpenStreetMap has several waters of this name here \(parts \d+ km apart\)"),
+     "the map service (OpenStreetMap) has several waters of this name in the area on {date}"),
+    (re.compile(r"a water record of this name is in the file \([a-z0-9-]+\): the OSM fallback's answer is not used"),
+     "a water of this name is already on record; the map service's (OpenStreetMap) answer of {date} was set aside"),
+    (re.compile(r"the file holds this OpenStreetMap feature as [a-z0-9-]+: the OSM fallback's answer is not used"),
+     "this water is already on record; the map service's (OpenStreetMap) answer of {date} was set aside"),
 ]
 
 
