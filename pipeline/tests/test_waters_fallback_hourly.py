@@ -160,8 +160,8 @@ def test_r1a_the_queue_and_the_query_are_the_base_and_a_held_answer_is_set_aside
     for name in ("Cox Creek", "Elk Lick Run", "Western Run", "Doan Brook"):
         assert f"new-{name}" not in text
     assert set(waters) == {w["slug"] for w in START_WATERS} | {"tenmile-brook-md"}
-    assert "OSM fallback answers set aside, the file's records kept: 4 targets (3 by the file's row, 1 by the " \
-           "record's slug, 0 by the record's feature)" in out
+    assert "records set aside, the file's kept: 1 (1 by slug, 0 by feature); rows kept as the file has them: 3; rows " \
+           "that gained a record: 0; OSM fallback answers set aside by the file's row: 3" in out
     base_doc, _, base_asked = _main(monkeypatch, tmp_path, [])
     assert asked == base_asked                            # the state's query text is the base's
 
@@ -461,7 +461,8 @@ def test_r1b_a_fallback_record_with_the_feature_of_a_file_record_is_set_aside(mo
                                   + doc["built"][:10] + " was set aside")
     assert row["reason_detail"] == ["the file holds this OpenStreetMap feature as old-creek-md: the OSM fallback's "
                                     "answer is not used"]
-    assert "5 targets (3 by the file's row, 1 by the record's slug, 1 by the record's feature)" in capsys.readouterr().out
+    assert "records set aside, the file's kept: 2 (1 by slug, 1 by feature); rows kept as the file has them: 3; rows " \
+           "that gained a record: 0; OSM fallback answers set aside by the file's row: 3" in capsys.readouterr().out
 
 
 def test_r1b_a_record_that_inherits_a_protected_slug_once_another_is_set_aside_is_set_aside_too(monkeypatch, tmp_path):
@@ -513,7 +514,8 @@ def test_r2_no_mirror_check_when_the_end_passes_while_the_queries_are_built(monk
 def test_r1b_a_fallback_record_set_aside_after_the_hand_records_leaves_a_hand_record_on_the_row(monkeypatch, tmp_path):
     # the file holds Mill Creek (ways w20); the fallback answers Mill Creek far from it, under a free slug; the hand
     # record Old Creek, with the alias Mill Creek, carries w20, so the final slugs free mill-creek-md and the fallback
-    # record would take it: the second pass sets it aside while the hand record stays on the row
+    # record would take it: the second pass sets it aside, and sets aside the hand record, which has the file record's
+    # feature, leaving the file's slug on the row in its place
     mill = _osm_water("mill-creek-md", "Mill Creek", ["w20"], -75.0)
     g = N.shape(mill["geometry"])
 
@@ -528,9 +530,8 @@ def test_r1b_a_fallback_record_set_aside_after_the_hand_records_leaves_a_hand_re
                       hand=[(spec, old_creek)])
     waters = {w["slug"]: w for w in doc["waters"]}
     row = {N.target_key(r): r for r in doc["targets"]}[("MD", "Mill Creek")]
-    assert row["slugs"] == ["old-creek-md"]
-    assert row["how"] == ["hand record (osm: OSM ways)"] and row["reason"] is None and "reason_detail" not in row
+    assert row["slugs"] == ["mill-creek-md"]
+    assert row["how"] == ["hand record (osm: OSM ways); the file's record of this feature is kept"]
+    assert row["reason"] is None and "reason_detail" not in row
     assert not any(w.get("osm") == ["new-Mill Creek"] for w in waters.values())    # the fallback's record: nowhere
-    # the hand record carries the file record's feature: merge_waters folds mill-creek-md into it by feature, as it
-    # does for any hand record, and keeps the slug as an alias
-    assert waters["old-creek-md"]["hand"] is True and "mill-creek-md" in waters["old-creek-md"]["slug_aliases"]
+    assert waters["mill-creek-md"] == mill and "old-creek-md" not in waters
