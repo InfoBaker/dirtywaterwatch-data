@@ -74,7 +74,9 @@ only for its point rows and unnamed outfalls.
 --wall-s (2026-11-04, the hourly run): the whole run, loading the targets and writing the file included. Every pass
 that asks the network (NHDPlus, the other places of a name, the OSM fallback with its mirror check, the hand records)
 stops starting requests --finish-s seconds (60) before the wall, which are kept for the hand records from the cache, the
-placement check and the write; --budget-s, --place-budget and --osm-budget still apply inside it. The run then checks
+placement check and the write; --budget-s, --place-budget and --osm-budget still apply inside it. The NHDPlus pass
+leaves the pass over the other places of a name its share: a third of the time left before that end when the NHDPlus
+pass begins, at most --place-budget. The run then checks
 only the events the targets came from (the unplaced events with a waterbody text, already resolved when the targets
 were collected) against its records, not every event twice (evaluate_unplaced). The last line gives the seconds of
 each phase and why the run stopped. (Run 41788856038 took 11 minutes with --budget-s 300: 42 s loading the targets
@@ -147,14 +149,14 @@ pond or reservoir for waterbodies, bay for estuaries, harbours, coves and inlets
 bays as wide waters, never filled whole).
 
 Every response (NLDI, MapServer, TIGERweb) is cached in data/raw/nhd-waters/<kind>/<hash>.json and
-reused unless --refresh; requests are 0.5 s apart with backoff on 429 and 5xx. Rows have the shape of
+reused unless --refresh; requests are 1 s apart with backoff on 429 and 5xx. Rows have the shape of
 data/waters-extra.json plus gnis_id, comids, nhd_fcodes and targets; status.py and the export read it
 like waters-extra (extra: true).
 
 Writes never lose records (2026-11-03: a cut-off run's checkpoint had left 780 records over the 862 of the
-committed file). The output is written every 25 records (partial: true) and at the end, each time merged
-into the records of the file already on disk by slug: a record this run built takes the new version, one it
-did not visit is kept as is, and rows are sorted by slug so git diffs stay readable. A run that ends with
+committed file). The output is written every 25 records (partial: true) and at the end; with --wall-s the output is
+written once, at the end. Each write is merged into the records of the file already on disk by slug: a record this
+run built takes the new version, one it did not visit is kept as is, and rows are sorted by slug so git diffs stay readable. A run that ends with
 fewer records than the file holds still merges (a note goes in stats.write.warning; the OSM time budget
 makes this normal) unless it was started with --rebuild, which replaces the file with this run's records and says so
 in the summary (and in stats.write); checkpoints of a --rebuild run still merge, so a cut-off one loses
@@ -217,7 +219,7 @@ PLACE_STATES |= {"AL", "AZ", "CA", "CO", "FL", "GA", "HI", "ID", "MT", "NV", "NM
                  "PR", "AK"}
 CACHE_DIR = RAW_DIR / "nhd-waters"
 OUT = DATA_DIR / "waters-nhd.json"
-PAUSE_S = 0.5
+PAUSE_S = 1.0              # one request a second to a host
 FINISH_S = 60.0            # --wall-s: seconds kept for the end of the run (hand records, placement check, write)
 CHECKPOINT_EVERY = 25
 # States NHDPlus V2.1 does not cover (the medium-resolution network that NLDI and EPA's NHDPlus service above read):
@@ -663,6 +665,8 @@ class Http:
                                           f"the wait ({wait:.0f} s) passes {self.deadline_reason.split()[0]}")
                 print(f"  NLDI: {self.nldi_per_hour} requests in the last hour; waiting {wait:.0f} s", flush=True)
                 time.sleep(max(0.0, wait))
+                if self.deadline is not None and time.monotonic() >= self.deadline:
+                    raise BudgetExhausted(self.deadline_reason)     # the wait ran past the deadline: nothing is sent
                 self._nldi_recent()
             self._nldi_note()
         self.requests += 1
@@ -696,10 +700,10 @@ class Http:
         if self.offline:
             return None
         for attempt in range(attempts):
-            self.spend(kind)
             wait = PAUSE_S - (time.time() - self.last)
             if wait > 0:
                 time.sleep(wait)
+            self.spend(kind)                # after the pause: the deadline is checked just before the request
             try:
                 r = self.session.get(url, params=params, headers=HEADERS, timeout=self.timeout(120))
             except requests.RequestException as ex:
@@ -4129,6 +4133,7 @@ class Run:
         self.osm_remaining = []
         self.osm_states = {}
         self.last_written = 0
+        self.checkpoint_writes, self.checkpoint_s = 0, 0.0
         self.reach_index = {}                   # a state build: EPA's reach codes and NHDPlus ids (reach_index())
         self.only_states = None                 # a state build: its states (hand records of other states not rebuilt)
         self.stopped = None                     # why the run stopped early (BudgetExhausted), if it did
@@ -4501,7 +4506,7 @@ class Run:
         cached place costs almost nothing); places not reached are left for the next run and listed in the
         target's places_failed with that reason. Only targets NHDPlus named at a point resolve() tried: the others
         go to the OSM fallback."""
-        budget = left_of(getattr(self.args, "place_budget", None), getattr(self, "net_end", None))
+        own = getattr(self.args, "place_budget", None)
         queue = []
         for t, row in pairs:
             if not row["how"]:
@@ -4513,15 +4518,20 @@ class Run:
                 queue.append((-n_out, -n, t["key"], lon, lat, t, row))
         queue.sort(key=lambda q: q[:5])
         started, done, found = time.monotonic(), 0, 0
+        budget = left_of(own, getattr(self, "net_end", None), started)   # after the queue: never past the run's end
         # once the pass's time is used (its own --place-budget, or the run's --wall-s before the pass began), no new
         # request is started, and a place whose answers are in the cache still resolves (2026-12-27: two refreshes
         # whose target collection took 54 to 64 s left the pass 0 s, and 658 places resolved none, where a run with
         # time resolved 644 from the cache in 0.3 s); a place that needs a request is "not tried this run"
         http = getattr(getattr(self, "nhd", None), "http", None)
         held = (http.deadline, http.deadline_reason) if http is not None else None
-        if http is not None and budget is not None and (http.deadline is None or started + budget < http.deadline):
-            # the pass's end on the client, so that every request of a place, the first or a later one, is checked
-            http.deadline, http.deadline_reason = started + budget, f"--place-budget {budget:g} s used"
+        if http is not None and budget is not None:
+            # the pass's own end on the client, whether or not the NHDPlus pass's end has passed (the budget is already
+            # cut to the time left before --wall-s), so that every request of a place, the first or a later one, is
+            # checked; the client's end is put back after the pass
+            cut = own is None or budget < own
+            http.deadline = started + budget
+            http.deadline_reason = "--wall-s used" if cut else f"--place-budget {budget:g} s used"
         try:
             for _, _, _, lon, lat, t, row in queue:
                 failed = row.setdefault("places_failed", [])
@@ -4709,9 +4719,15 @@ class Run:
         row["reason"] = None
 
     def checkpoint(self, i, n):
+        """The file written with what is built so far, every CHECKPOINT_EVERY new records. A run with --wall-s writes
+        none: its final write is its only one, so the final file never holds a record a checkpoint wrote and the run
+        later replaced."""
+        if getattr(getattr(self, "args", None), "wall_s", None):
+            return
         built = [r for r in self.feats.values() if not r.get("_existing")]
         if len(built) - self.last_written >= CHECKPOINT_EVERY:
             self.last_written = len(built)
+            began = time.monotonic()
             assign_slugs(built, self.existing, getattr(self, "previous", None), getattr(self, "kept_rows", None))
             try:
                 info = write_output(built, finish_rows(self.rows), skipped_list(self.skipped_reason), [], partial=True,
@@ -4720,6 +4736,9 @@ class Run:
             except WriteRefused as ex:      # an unreadable file: not overwritten; the next checkpoint tries again
                 print(f"[{i}/{n}] checkpoint not written: {error_detail(ex)}", flush=True)
                 return
+            finally:
+                self.checkpoint_s = getattr(self, "checkpoint_s", 0.0) + time.monotonic() - began
+            self.checkpoint_writes = getattr(self, "checkpoint_writes", 0) + 1
             print(f"[{i}/{n}] {len(built)} records this run, {info['written']} in the file; requests {dict(self.http.fetched)} cached "
                   f"{sum(self.http.cached.values())} failed {dict(self.http.failed)}", flush=True)
 
@@ -4822,11 +4841,7 @@ def main(argv=None):
 
     phases = {"targets": time.monotonic() - t_start}
     net_end = t_start + args.wall_s - args.finish_s if args.wall_s else None
-    deadline, why = None, "--budget-s used"
-    if args.budget_s:
-        deadline = time.monotonic() + args.budget_s
-    if net_end is not None and (deadline is None or net_end < deadline):
-        deadline, why = net_end, "--wall-s used"
+    deadline, why = nhd_deadline(time.monotonic(), args.budget_s, net_end, args.place_budget)
     http = Http(args.refresh, args.offline, max_requests=args.max_requests, deadline=deadline, deadline_reason=why)
     states = States()
     towns = Towns(http)
@@ -4837,14 +4852,17 @@ def main(argv=None):
     run.net_end = net_end
     todo = targets[:args.limit] if args.limit else targets
     mark = time.monotonic()
+    unreached = []
     for i, t in enumerate(todo, 1):
         if run.stopped:
             run.not_reached(t)
+            unreached.append(t)
             continue
         try:
             run.resolve(t)
         except BudgetExhausted as ex:
             run.stop(t, ex)
+            unreached.append(t)
         except Exception as ex:      # one bad feature must not stop the run
             sys.stderr.write(safe_traceback(ex))     # frames and error_text, never the exception's own words
             run.problems.append(f"{t['key']}: {error_text(ex)}")
@@ -4855,6 +4873,10 @@ def main(argv=None):
     pairs = list(zip(todo, run.rows)) if len(run.rows) == len(todo) else \
         [(t, r) for t in todo for r in run.rows if r["_key"] == t["key"]]
     phases["nhd"], mark = time.monotonic() - mark, time.monotonic()
+    for line in pass_lines(len(todo) - len(unreached), len(todo), http.requests, run.checkpoint_writes,
+                           run.checkpoint_s, phases["nhd"], sum(t["events"] for t in unreached),
+                           sum(t["events"] for t in todo)):
+        print(line, flush=True)
     run.place_pass(pairs)
     phases["places"], mark = time.monotonic() - mark, time.monotonic()
     print(f"NHD pass done: {sum(1 for r in run.feats.values() if not r.get('_existing'))} records; "
@@ -4921,6 +4943,31 @@ def main(argv=None):
     phases["finish"] = time.monotonic() - mark
     print(timing_line(time.monotonic() - t_start, phases, args, run.stopped), flush=True)
     return 0                       # problems are listed above and kept in stats; the file was written
+
+
+def nhd_deadline(now: float, budget_s: float | None, net_end: float | None,
+                 place_budget: float | None) -> tuple[float | None, str]:
+    """The NHDPlus pass's end (time.monotonic()) and the reason given when it is met: now plus --budget-s, or with
+    --wall-s the earlier of that and the run's end less the place pass's share, which is a third of the time left
+    before the run's end when the pass begins, at most --place-budget."""
+    deadline, why = (now + budget_s if budget_s else None), "--budget-s used"
+    if net_end is not None:
+        share = max(0.0, net_end - now) / 3
+        if place_budget is not None:
+            share = min(share, max(0.0, place_budget))
+        if deadline is None or net_end - share < deadline:
+            deadline = net_end - share
+            why = "--wall-s used, less the place pass's share" if share > 0 else "--wall-s used"
+    return deadline, why
+
+
+def pass_lines(reached: int, n: int, requests_sent: int, writes: int, write_s: float, total_s: float,
+               unreached_events: int, all_events: int) -> list[str]:
+    """The two lines after the NHDPlus pass: targets reached, requests sent, checkpoint writes and seconds, and the
+    event names the targets not reached carry (counts only)."""
+    return [f"NHD pass: {reached} of {n} targets reached, {requests_sent} requests, {writes} checkpoint writes in "
+            f"{write_s:.0f} s, {total_s:.0f} s in all",
+            f"not reached: {n - reached} targets carrying {unreached_events} of {all_events} event names"]
 
 
 def timing_line(total: float, phases: dict, args, stopped: str | None) -> str:
@@ -6278,7 +6325,8 @@ TOOL_DETAIL = [
      "the map service (OpenStreetMap) could not be reached on {date}"),
     (re.compile(r"OSM fallback: not cached \(--offline\)|not cached \(--offline\)"),
      "the map service (OpenStreetMap) was not asked on {date}"),
-    (re.compile(r"\((?:--place-budget [\d.]+ s used|--budget-s used|--wall-s used|--max-requests[^)]*)\)"),
+    (re.compile(r"\((?:--place-budget [\d.]+ s used|--budget-s used|--wall-s used(?:, less the place pass's share)?|"
+                r"--max-requests[^)]*)\)"),
      "(the run's time or request limit was reached on {date})"),
     (re.compile(r"build error \([A-Za-z_]+(?:Error|Exception)[^)]*\)|OSM fallback failed \([A-Za-z_]+\)"),
      "the record could not be built on {date} (a fault in the build, logged)"),
